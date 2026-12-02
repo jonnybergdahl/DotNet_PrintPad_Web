@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bergdahl.PrintPad.WebApp.Tests/Bergdahl.PrintPad.WebApp.Tests.csproj" />
+    <Project Path="src/Bergdahl.PrintPad.WebApp/Bergdahl.PrintPad.WebApp.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- PrintPad: an isometric cube on brand blue -->
+  <rect width="64" height="64" rx="14" fill="#0093dd"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M32 12 L50 22 L50 42 L32 52 L14 42 L14 22 Z"/>
+    <path d="M14 22 L32 32 L50 22"/>
+    <path d="M32 32 L32 52"/>
+  </g>
+  <path d="M32 12 L50 22 L32 32 L14 22 Z" fill="#ffffff" fill-opacity="0.35"/>
+</svg>

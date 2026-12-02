@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PrintPad</title>
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="alternate icon" href="/favicon.ico" sizes="any">
+
+    <!-- Material Symbols (https://fonts.google.com/icons) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
+
+    <!-- Toast UI Editor, with its dark theme so we can switch via option -->
+    <link rel="stylesheet" href="https://uicdn.toast.com/editor/3.2.2/toastui-editor.min.css">
+    <link rel="stylesheet" href="https://uicdn.toast.com/editor/3.2.2/theme/toastui-editor-dark.css">
+
+    <!-- Bergdahl web app template (theme.css, app.css), then PrintPad's own styles, last to override library defaults -->
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="js/theme.js"></script>
+
+    <script src="https://uicdn.toast.com/editor/3.2.2/toastui-editor-all.min.js"></script>
+    <!-- three.js and occt-import-js (STEP files) are loaded by js/viewer.js when a folder has STEP models -->
+</head>
+<body>
+<div class="app">
+
+    <!-- ===== Top bar: app icon + name left, search centre, action icons right ===== -->
+    <header class="topbar">
+        <div class="topbar-start">
+            <button class="icon-button menu-toggle" type="button" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">
+                <span class="icon">menu</span>
+            </button>
+            <!-- Links to the root folder -->
+            <a class="app-title" href="#/">
+                <img class="app-icon" src="/assets/app-icon.svg" alt="" width="32" height="32">
+                <span class="app-name" data-app-name></span>
+            </a>
+        </div>
+
+        <!-- Search, centred. js/search.js searches folder names, topics and descriptions; Ctrl/⌘ K focuses it. -->
+        <div class="search" data-search>
+            <div class="search-field">
+                <span class="icon">search</span>
+                <input type="search" placeholder="Search designs" aria-label="Search designs" autocomplete="off"
+                       role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-search-input>
+                <kbd class="search-shortcut" data-search-shortcut>Ctrl K</kbd>
+                <button class="icon-button search-close" type="button" aria-label="Close search" data-search-close>
+                    <span class="icon">close</span>
+                </button>
+            </div>
+            <ul class="search-results" id="search-results" role="listbox" aria-label="Search results" hidden data-search-results></ul>
+        </div>
+
+        <div class="topbar-actions">
+            <!-- Shown on phones, where the search field is collapsed -->
+            <button class="icon-button search-open" type="button" aria-label="Search" title="Search" data-search-open>
+                <span class="icon">search</span>
+            </button>
+            <button class="icon-button" type="button" data-theme-toggle aria-label="Theme: system" title="Theme: system">
+                <span class="icon">brightness_auto</span>
+            </button>
+
+            <!-- Account menu: always last -->
+            <div class="dropdown" data-dropdown>
+                <button class="icon-button" type="button" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" aria-label="Account" title="Account">
+                    <span class="icon">account_circle</span>
+                </button>
+                <div class="dropdown-menu" id="account-menu" role="menu" hidden>
+                    <div class="dropdown-header" data-user-name></div>
+                    <a class="dropdown-item" href="#account" role="menuitem"><span class="icon">person</span>Account</a>
+                    <a class="dropdown-item" href="#settings" role="menuitem"><span class="icon">settings</span>Settings</a>
+                    <button class="dropdown-item" type="button" role="menuitem" data-logout><span class="icon">logout</span>Logout</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===== Left menu: the folder tree (rendered by js/app.js) ===== -->
+    <nav class="sidebar" id="sidebar" aria-label="Folders">
+        <div id="menu"></div>
+        <div id="topic-filter-popover" class="tag-filter-popover" role="dialog" aria-label="Filter by topic" hidden>
+            <label class="field">
+                <span>Find topic</span>
+                <input id="topic-filter-input" type="search" autocomplete="off">
+            </label>
+            <ul id="topic-filter-list" class="tag-filter-list"></ul>
+            <div class="tag-filter-actions">
+                <button type="button" id="topic-filter-clear" class="button secondary">Clear</button>
+            </div>
+        </div>
+    </nav>
+    <div class="scrim"></div>
+
+    <!-- ===== Pages: folder (default), Settings and Account ===== -->
+    <main class="main" id="main">
+
+        <!-- The open folder -->
+        <section class="page page-folder" data-page="folder">
+            <nav id="breadcrumbs" class="breadcrumbs" aria-label="Breadcrumb"></nav>
+            <header class="folder-header">
+                <h1 id="folder-title"></h1>
+                <div class="toolbar" id="folder-toolbar">
+                    <button id="btn-new-folder" class="button secondary" type="button"><span class="icon">create_new_folder</span>New folder</button>
+                    <button id="btn-upload" class="button secondary" type="button"><span class="icon">upload</span>Upload</button>
+                    <div class="dropdown" data-dropdown id="folder-menu">
+                        <button class="icon-button" type="button" data-dropdown-toggle aria-haspopup="menu" aria-expanded="false" aria-label="More folder actions" title="More folder actions">
+                            <span class="icon">more_vert</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end" role="menu" hidden>
+                            <button class="dropdown-item" type="button" role="menuitem" id="btn-rename-folder"><span class="icon">drive_file_rename_outline</span>Rename folder</button>
+                            <button class="dropdown-item" type="button" role="menuitem" id="btn-delete-folder"><span class="icon">delete</span>Delete folder</button>
+                        </div>
+                    </div>
+                    <input type="file" id="upload-input" multiple hidden>
+                </div>
+            </header>
+
+            <div id="folder-error" class="card folder-error" hidden></div>
+
+            <div id="folder-body">
+                <!-- Topics (description.meta) -->
+                <div class="topics-bar" aria-label="Topics">
+                    <div id="topics-view" class="topics-view"></div>
+                    <form id="topics-edit" class="topics-edit inline-form" hidden novalidate>
+                        <label class="field">
+                            <span>Topics (comma separated)</span>
+                            <input id="topics-input" type="text" autocomplete="off" list="topics-datalist">
+                        </label>
+                        <datalist id="topics-datalist"></datalist>
+                        <button id="topics-cancel" class="button secondary" type="button">Cancel</button>
+                        <button id="topics-save" class="button secondary" type="submit"><span class="icon">check</span>Save topics</button>
+                    </form>
+                </div>
+
+                <!-- Model previews: STEP and SolidCraft files in interactive 3D views, with downloads as STL and 3MF -->
+                <section class="card" id="models-card" hidden>
+                    <header class="card-header"><span class="icon">deployed_code</span><h2>Models</h2></header>
+                    <div id="model-grid" class="model-grid"></div>
+                </section>
+
+                <!-- description.md -->
+                <section class="card description-card" id="description-card">
+                    <header class="card-header">
+                        <span class="icon">description</span><h2>Description</h2>
+                        <div class="card-actions">
+                            <button id="btn-cancel" class="button secondary" type="button" hidden>Cancel</button>
+                            <button id="btn-save" class="button" type="button" hidden><span class="icon">save</span>Save</button>
+                            <button id="btn-edit" class="button" type="button"><span class="icon">edit</span>Edit</button>
+                        </div>
+                    </header>
+                    <div id="description-view" class="description-view"></div>
+                    <div id="description-edit" class="description-edit" hidden></div>
+                </section>
+
+                <!-- The files in the folder; subfolders are in the tree -->
+                <section class="card" id="files-card">
+                    <header class="card-header"><span class="icon">folder_open</span><h2>Files</h2><span id="files-count" class="muted files-count"></span></header>
+                    <div class="table-wrap">
+                        <table class="table files-table">
+                            <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col" class="col-type">Type</th>
+                                <th scope="col" class="num">Size</th>
+                                <th scope="col" class="col-modified">Modified</th>
+                                <th scope="col" class="col-actions"><span class="visually-hidden">Actions</span></th>
+                            </tr>
+                            </thead>
+                            <tbody id="files-body"></tbody>
+                        </table>
+                    </div>
+                    <p id="files-empty" class="muted files-empty" hidden>No files yet. Drop files here or use Upload.</p>
+                </section>
+            </div>
+
+            <!-- Shown while files are dragged over the page -->
+            <div id="drop-overlay" class="drop-overlay" hidden>
+                <span class="icon">upload</span>
+                <span id="drop-overlay-text">Drop to upload</span>
+            </div>
+        </section>
+
+        <!-- Reached from the account menu -->
+        <section class="page" data-page="settings" hidden>
+            <header class="page-header">
+                <h1>Settings</h1>
+                <p>Settings for this PrintPad server.</p>
+            </header>
+
+            <form id="settings-form" class="card" novalidate>
+                <header class="card-header"><span class="icon">tune</span><h2>General</h2></header>
+                <div class="form-stack">
+                    <label class="field">
+                        <span>Root folder</span>
+                        <input type="text" id="settings-root-dir" autocomplete="off" spellcheck="false">
+                        <small class="field-hint" id="settings-root-hint">The folder that holds your designs: a path relative to PrintPad's folder, or an absolute path. The folder must exist.</small>
+                    </label>
+                    <label class="field">
+                        <span>Allowed hosts</span>
+                        <input type="text" id="settings-allowed-hosts" autocomplete="off" spellcheck="false">
+                        <small class="field-hint">Host names PrintPad answers to, separated by semicolons, for example printpad.example.com;localhost. * allows all. Takes effect at once.</small>
+                    </label>
+                    <label class="field">
+                        <span>SolidCraft command line tool</span>
+                        <input type="text" id="settings-solidcraft-cli" autocomplete="off" spellcheck="false">
+                        <small class="field-hint" id="settings-solidcraft-hint">Shows SolidCraft files in 3D. Leave it empty to use solidcraft-cli on the PATH, or give the full path of solidcraft-cli on this server. Without it, SolidCraft files show their thumbnail.</small>
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button class="button" type="submit"><span class="icon">save</span>Save</button>
+                    <span class="form-status" id="settings-status" role="status"></span>
+                </div>
+            </form>
+
+            <div class="card">
+                <header class="card-header"><span class="icon">smart_toy</span><h2>MCP server</h2></header>
+                <p class="muted">Let AI assistants such as Claude browse your designs and edit descriptions and topics through the MCP endpoint. Nothing can be deleted, renamed or uploaded this way.</p>
+                <div class="form-stack">
+                    <label class="field">
+                        <span>MCP server URL</span>
+                        <input type="text" id="settings-mcp-url" readonly>
+                    </label>
+                    <div id="settings-mcp-key-row" class="inline-form" hidden>
+                        <label class="field">
+                            <span>API key</span>
+                            <input type="text" id="settings-mcp-key" readonly>
+                            <small class="field-hint">Copy it now, it will not be shown again.</small>
+                        </label>
+                        <button id="settings-mcp-copy-btn" class="button secondary" type="button"><span class="icon">content_copy</span>Copy key</button>
+                    </div>
+                    <div class="form-actions">
+                        <button id="settings-mcp-generate-btn" class="button secondary" type="button">Generate API key</button>
+                        <button id="settings-mcp-revoke-btn" class="button secondary" type="button">Revoke key</button>
+                        <span id="settings-mcp-status" class="form-status" role="status"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Reached from the account menu -->
+        <section class="page" data-page="account" hidden>
+            <header class="page-header">
+                <h1>Account</h1>
+                <p>Your account details.</p>
+            </header>
+            <div class="card">
+                <header class="card-header"><span class="icon">person</span><h2>Account</h2></header>
+                <dl class="details">
+                    <dt>User name</dt>
+                    <dd data-user-name></dd>
+                </dl>
+            </div>
+            <form class="card" id="password-form" novalidate>
+                <header class="card-header"><span class="icon">password</span><h2>Change password</h2></header>
+                <!-- Lets password managers tie the new password to the account -->
+                <input type="text" autocomplete="username" data-user-name-value hidden>
+                <div class="form-grid">
+                    <label class="field">
+                        <span>Current password</span>
+                        <input type="password" id="settings-current-password" autocomplete="current-password">
+                    </label>
+                    <label class="field">
+                        <span>New password</span>
+                        <input type="password" id="settings-new-password" autocomplete="new-password" minlength="6">
+                        <small class="field-hint">At least 6 characters.</small>
+                    </label>
+                    <label class="field">
+                        <span>Confirm new password</span>
+                        <input type="password" id="settings-confirm-password" autocomplete="new-password" minlength="6">
+                    </label>
+                </div>
+                <div class="form-actions form-actions-spaced">
+                    <button class="button" type="submit"><span class="icon">key</span>Change password</button>
+                    <span class="form-status">Other signed-in browsers will be signed out.</span>
+                </div>
+            </form>
+        </section>
+
+    </main>
+
+    <!-- ===== Bottom bar ===== -->
+    <footer class="footer">
+        <p><span data-app-name></span>, Copyright&copy; <span data-year></span>, Jonny Bergdahl, <a href="https://github.com/jonnybergdahl/DotNet_PrintPad_Web">GitHub</a></p>
+    </footer>
+
+</div>
+
+<!-- A model in a large 3D view (js/viewer.js) -->
+<div id="model-overlay" class="modal-overlay">
+    <div class="modal modal-viewer" role="dialog" aria-modal="true" aria-labelledby="model-title">
+        <div class="modal-header">
+            <h2 id="model-title">Model</h2>
+            <div class="modal-header-actions">
+                <div id="model-download" class="model-download"></div>
+                <button class="icon-button" type="button" id="model-reset-btn" aria-label="Reset view" title="Reset view"><span class="icon">center_focus_strong</span></button>
+                <button class="icon-button" type="button" id="model-close-btn" aria-label="Close" title="Close"><span class="icon">close</span></button>
+            </div>
+        </div>
+        <div class="modal-viewer-body" id="model-stage"></div>
+    </div>
+</div>
+
+<!-- Confirm and prompt dialog -->
+<div id="modal-overlay" class="modal-overlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-header">
+            <h2 id="modal-title">Dialog</h2>
+            <button class="icon-button" type="button" id="modal-close-btn" aria-label="Close" title="Close"><span class="icon">close</span></button>
+        </div>
+        <div class="modal-body">
+            <label class="field">
+                <span id="modal-message"></span>
+                <input type="text" id="modal-input" autocomplete="off">
+            </label>
+        </div>
+        <div class="modal-footer">
+            <button id="modal-cancel-btn" class="button secondary" type="button">Cancel</button>
+            <button id="modal-confirm-btn" class="button" type="button">OK</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast notifications -->
+<div id="toast-container" aria-live="polite"></div>
+
+<script src="js/shell.js"></script>
+<script src="js/viewer.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+<script src="js/search.js"></script>
+</body>
+</html>

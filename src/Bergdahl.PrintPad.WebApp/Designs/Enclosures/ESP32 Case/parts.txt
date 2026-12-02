@@ -1,0 +1,4 @@
+ESP32 Case, parts
+1 x ESP32 DevKit V1
+4 x Spacer, 8 mm (Mechanical/Spacer)
+4 x M3 x 12 mm screw

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Local settings; not published so a deploy never overwrites the server's own settings -->
+    <Content Update="printpad.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <!-- The account file holds the password hash; never copy it to build or publish output -->
+    <Content Update="printpad.auth.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <!-- Sample designs for running from source; a published build starts without them -->
+    <Content Update="Designs\**" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.2.0" />
+  </ItemGroup>
+
+</Project>

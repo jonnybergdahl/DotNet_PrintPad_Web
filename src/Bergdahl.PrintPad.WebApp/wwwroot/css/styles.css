@@ -1,0 +1,1135 @@
+/*
+ * PrintPad's own styles, on top of the Bergdahl web app template (theme.css, app.css).
+ * Uses the template's tokens only; the few PrintPad tokens below follow the same light/dark pattern.
+ * The tree, topic filter, dialogs and toasts follow NodePad's (the topic filter reuses its .tag-filter-* classes).
+ */
+
+/* ---------- PrintPad tokens ---------- */
+
+:root {
+    /* The folder tree needs more room than the template's menu */
+    --sidebar-width: 280px;
+
+    --color-success: #2e7d32;
+    --color-warning: #a35f00;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --color-success: #81c784;
+        --color-warning: #ffb74d;
+    }
+}
+
+:root[data-theme="dark"] {
+    --color-success: #81c784;
+    --color-warning: #ffb74d;
+}
+
+.hidden,
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- Buttons ---------- */
+
+.button {
+    white-space: nowrap;
+}
+
+.button.secondary.danger {
+    color: var(--color-error);
+}
+
+.button:disabled,
+.icon-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.icon-button.danger:hover {
+    color: var(--color-error);
+}
+
+/* ---------- Sidebar: the folder tree ---------- */
+
+/* The tree scrolls on its own, below the root folder heading */
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+@media (min-width: 801px) {
+    .sidebar {
+        position: relative; /* anchors the tag filter popover; the drawer is position: fixed on narrow screens */
+    }
+}
+
+#menu {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.menu-tree {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* Root folder heading (also the drop zone for moving to the root folder) with the topic filter button */
+.menu-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: var(--space-3) 0 var(--space-1);
+}
+
+.root-dropzone {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    user-select: none;
+}
+
+.tag-filter-btn {
+    position: relative;
+    width: 32px;
+    height: 32px;
+}
+
+.tag-filter-btn .icon {
+    font-size: 20px;
+}
+
+.tag-filter-btn.active {
+    color: var(--color-accent);
+}
+
+.tag-filter-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+}
+
+/* Active topic filters shown above the tree */
+.active-tag-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0 var(--space-2) var(--space-2);
+}
+
+.active-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    height: 26px;
+    padding: 0 var(--space-1) 0 var(--space-2);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.active-tag-chip span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.active-tag-chip .icon {
+    font-size: 16px;
+}
+
+.active-tag-chip:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+/* Tree */
+#menu ul.tree-level {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+#menu ul.tree-level:not([data-depth="0"]) {
+    padding-left: var(--space-3);
+}
+
+#menu li {
+    margin: 2px 0;
+}
+
+#menu li.folder.collapsed > ul {
+    display: none;
+}
+
+#menu .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 36px;
+    padding: 0 var(--space-2) 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    color: var(--color-text);
+    cursor: pointer;
+    transition: background var(--transition), color var(--transition);
+}
+
+#menu .menu-item:hover {
+    background: var(--color-surface-hover);
+}
+
+#menu .menu-item.selected {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    font-weight: 500;
+}
+
+#menu .menu-item.selected .tree-icon {
+    color: var(--color-accent);
+    font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 24;
+}
+
+#menu .folder-name,
+#menu a.file-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+#menu a.file-link:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+#menu .node-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#menu .tree-icon {
+    font-size: 20px;
+    color: var(--color-text-muted);
+}
+
+#menu .caret {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+}
+
+#menu .caret:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+}
+
+#menu .caret .icon {
+    font-size: 20px;
+}
+
+/* Drag & drop feedback */
+#menu li.drag-over > .menu-item,
+#menu .root-dropzone.drag-over {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+}
+
+/* Topic filter popover */
+.tag-filter-popover {
+    position: absolute;
+    left: var(--space-2);
+    right: var(--space-2);
+    z-index: 35;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-height: 60vh;
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-drawer);
+}
+
+.tag-filter-popover[hidden] {
+    display: none;
+}
+
+.tag-filter-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0 calc(var(--space-3) * -1);
+    padding: 0;
+}
+
+.tag-filter-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 36px;
+    padding: 0 var(--space-3);
+    cursor: pointer;
+}
+
+.tag-filter-option:hover {
+    background: var(--color-surface-hover);
+}
+
+.tag-filter-option input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--color-accent);
+}
+
+.tag-filter-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tag-filter-count,
+.tag-filter-empty {
+    color: var(--color-text-muted);
+    font-size: 0.8rem;
+}
+
+.tag-filter-empty {
+    padding: var(--space-2) var(--space-3);
+}
+
+.tag-filter-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Tree: folders that hold model files get their own icon */
+#menu .root-link {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: inherit;
+    text-decoration: none;
+}
+
+#menu .root-link:hover {
+    color: var(--color-accent);
+}
+
+#menu .root-dropzone.selected {
+    color: var(--color-accent);
+}
+
+#menu .root-link .icon {
+    font-size: 18px;
+}
+
+#menu .tree-empty {
+    margin: var(--space-2) var(--space-3);
+    font-size: 0.9rem;
+}
+
+/* Folders without subfolders get no caret; keep their names in line with the others */
+#menu .caret-spacer {
+    flex: none;
+    width: 28px;
+}
+
+/* ---------- Search results: folder path and snippet ---------- */
+
+.search-result small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- Folder page ---------- */
+
+/* Absolutely positioned content (the editor's panes, hidden labels) must scroll with the main area,
+   not stretch the document */
+.main {
+    position: relative;
+}
+
+.page.page-folder {
+    max-width: 1200px;
+}
+
+.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    min-height: 26px;
+    margin-bottom: var(--space-1);
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
+
+.breadcrumbs a {
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    text-decoration: none;
+}
+
+.breadcrumbs a:first-child {
+    margin-left: -6px;
+}
+
+.breadcrumbs a:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-accent);
+}
+
+.breadcrumbs a:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 1px;
+}
+
+.breadcrumbs .sep {
+    font-size: 18px;
+}
+
+.folder-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-3);
+}
+
+.folder-header h1 {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+.folder-error {
+    color: var(--color-error);
+}
+
+.folder-error a {
+    color: var(--color-accent);
+}
+
+/* Topics */
+.topics-bar {
+    margin-bottom: var(--space-4);
+}
+
+.topics-view {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 32px;
+}
+
+.topics-view .icon-button {
+    width: 32px;
+    height: 32px;
+}
+
+.topics-view .icon-button .icon {
+    font-size: 18px;
+}
+
+.topic-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.topic-chip:hover {
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+}
+
+.topic-chip.selected {
+    background: var(--color-accent-soft);
+    border-color: transparent;
+    color: var(--color-accent);
+}
+
+.topic-chip:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+.topics-empty {
+    font-size: 0.9rem;
+}
+
+.topics-edit {
+    max-width: 720px;
+}
+
+/* Card header actions (Description: Edit, or Cancel and Save) */
+.card-header .card-actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+.card-header .button {
+    height: 32px;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.card-header .button .icon {
+    color: inherit;
+}
+
+.files-count {
+    margin-left: auto;
+    font-size: 0.85rem;
+}
+
+/* Models: STEP and SolidCraft files in interactive 3D views */
+.model-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-4);
+}
+
+.model-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.model-stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background: var(--color-bg);
+}
+
+.model-stage canvas,
+.model-stage img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.model-stage canvas {
+    cursor: grab;
+    touch-action: none;
+}
+
+.model-stage canvas:active {
+    cursor: grabbing;
+}
+
+.model-stage img {
+    object-fit: contain;
+}
+
+.model-status {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.model-status .icon {
+    font-size: 40px;
+}
+
+.model-status.error .icon {
+    color: var(--color-error);
+}
+
+.model-footer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 44px;
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+
+.model-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.model-name span,
+.model-name small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.model-name span {
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.model-name small {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+
+.model-footer .icon-button {
+    width: 34px;
+    height: 34px;
+}
+
+.model-footer .icon-button .icon {
+    font-size: 20px;
+}
+
+/* The card clips what overflows it, so its download menu opens upwards over the 3D view */
+.dropdown.dropup .dropdown-menu {
+    top: auto;
+    bottom: calc(100% + var(--space-1));
+    min-width: 160px;
+}
+
+/* The download button or menu in the large view's header (js/viewer.js) */
+.model-download {
+    display: contents;
+}
+
+/* Description: Toast UI viewer, or the editor while editing */
+.description-view .toastui-editor-contents {
+    padding: 0;
+}
+
+.description-view .toastui-editor-contents > :first-child {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+.description-empty {
+    margin: 0;
+}
+
+.description-card.editing {
+    padding: 0;
+}
+
+.description-card.editing .card-header {
+    margin: 0;
+}
+
+.description-edit {
+    height: min(70vh, 720px);
+}
+
+/* Files */
+#files-card .table-wrap {
+    position: relative; /* keeps the hidden "Actions" label inside the box */
+    overflow: visible; /* names wrap, so the table fits at 375px and the download menus aren't clipped */
+}
+
+.files-table td {
+    vertical-align: middle;
+}
+
+/* Long names wrap, so the actions stay in view on narrow screens */
+.files-table td:first-child {
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.files-table .file-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 480px;
+    color: var(--color-text);
+    text-decoration: none;
+}
+
+.files-table .file-name span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.files-table a.file-name:hover span:last-child {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.files-table a.file-name:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+.files-table .file-name .icon {
+    font-size: 20px;
+    color: var(--color-text-muted);
+}
+
+.files-table .col-type,
+.files-table .col-modified {
+    color: var(--color-text-muted);
+}
+
+.files-table td.num {
+    color: var(--color-text-muted);
+}
+
+.files-table .col-actions {
+    width: 1%;
+    text-align: right;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.row-actions {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.row-actions .icon-button {
+    width: 32px;
+    height: 32px;
+}
+
+.row-actions .icon-button .icon {
+    font-size: 18px;
+}
+
+.files-empty {
+    margin: var(--space-3) 0 0;
+}
+
+/* Files dragged over the folder page */
+.drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    background: rgb(0 0 0 / 0.35);
+    color: var(--color-text);
+    font-size: 1.1rem;
+    font-weight: 500;
+    pointer-events: none;
+}
+
+.drop-overlay[hidden] {
+    display: none;
+}
+
+.drop-overlay::before {
+    content: "";
+    position: absolute;
+    inset: var(--space-6);
+    border: 3px dashed var(--color-accent);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    opacity: 0.92;
+    z-index: -1;
+}
+
+.drop-overlay .icon {
+    font-size: 48px;
+    color: var(--color-accent);
+}
+
+/* ---------- Settings and Account ---------- */
+
+/* A field with its button on the same line */
+.inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.inline-form .field {
+    flex: 1 1 240px;
+}
+
+.inline-form[hidden] {
+    display: none;
+}
+
+/* The button lines up with the input, not with the hint below it */
+.inline-form .field:has(.field-hint) + .button {
+    margin-bottom: calc(0.8rem * 1.5 + var(--space-1));
+}
+
+.form-actions-spaced {
+    margin-top: var(--space-5);
+}
+
+.form-actions .button[hidden] {
+    display: none;
+}
+
+.field input[readonly] {
+    color: var(--color-text-muted);
+}
+
+/* ---------- Toast UI Editor ---------- */
+
+#description-edit .toastui-editor-defaultUI {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+.toastui-editor-defaultUI {
+    border: 0;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.toastui-editor-contents {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+}
+
+.toastui-editor-contents code,
+.toastui-editor-contents pre,
+.toastui-editor-md-container .toastui-editor {
+    font-family: var(--font-mono);
+}
+
+/* Keep the viewer and editor on the app's own surface colour */
+.toastui-editor-contents,
+.toastui-editor-dark .toastui-editor-md-container,
+.toastui-editor-dark .toastui-editor-ww-container,
+.toastui-editor-dark.toastui-editor-defaultUI {
+    background: transparent;
+}
+
+.toastui-editor-dark .toastui-editor-contents {
+    color: var(--color-text);
+}
+
+.toastui-editor-contents a {
+    color: var(--color-accent);
+}
+
+.toastui-editor-defaultUI-toolbar,
+.toastui-editor-dark .toastui-editor-defaultUI-toolbar {
+    background: var(--color-surface-alt);
+    border-bottom-color: var(--color-border);
+    border-radius: 0;
+}
+
+.toastui-editor-mode-switch,
+.toastui-editor-dark .toastui-editor-mode-switch {
+    background: var(--color-surface-alt);
+    border-top-color: var(--color-border);
+}
+
+/* The editor's own toolbar buttons must not inherit app button styles */
+.toastui-editor-toolbar button,
+.toastui-editor-mode-switch button,
+.toastui-editor-popup button {
+    font: inherit;
+}
+
+
+/* ---------- Dialogs ---------- */
+
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    padding: var(--space-4);
+    background: rgb(0 0 0 / 0.35);
+    z-index: 100;
+}
+
+.modal-overlay.active {
+    display: grid;
+    place-items: center;
+}
+
+.modal {
+    width: min(480px, 100%);
+    max-height: calc(100dvh - 2 * var(--space-4));
+    display: flex;
+    flex-direction: column;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-drawer);
+}
+
+.modal.modal-wide {
+    width: min(560px, 100%);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-3) var(--space-2) var(--space-5);
+}
+
+.modal-header h2 {
+    margin: 0;
+}
+
+.modal-body {
+    padding: var(--space-2) var(--space-5);
+    overflow-y: auto;
+}
+
+.modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+/* The confirm dialog's message reads as text, not as a field label */
+#modal-message {
+    font-size: 15px;
+    color: var(--color-text);
+    white-space: pre-line;
+}
+
+/* The large 3D view */
+.modal.modal-viewer {
+    width: min(1100px, 100%);
+    height: min(85dvh, 860px);
+}
+
+.modal-header-actions {
+    display: flex;
+    gap: 2px;
+}
+
+.modal-header h2 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.modal-viewer-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin: 0 var(--space-3) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--color-bg);
+    overflow: hidden;
+}
+
+.modal-viewer-body canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+}
+
+.modal-viewer-body canvas:active {
+    cursor: grabbing;
+}
+
+/* ---------- Toasts ---------- */
+
+#toast-container {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--footer-height) + var(--space-4));
+    transform: translateX(-50%);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 300px;
+    max-width: min(560px, calc(100vw - 2 * var(--space-4)));
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+    background: var(--color-surface);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-drawer);
+    font-size: 0.9rem;
+}
+
+.toast-icon {
+    font-size: 20px;
+}
+
+.toast-success .toast-icon { color: var(--color-success); }
+.toast-error .toast-icon { color: var(--color-error); }
+.toast-info .toast-icon { color: var(--color-accent); }
+.toast-warning .toast-icon { color: var(--color-warning); }
+
+.toast-message {
+    flex: 1;
+    padding: var(--space-2) 0;
+}
+
+.toast-close {
+    width: 36px;
+    height: 36px;
+}
+
+.toast-close .icon {
+    font-size: 20px;
+}
+
+/* ---------- Narrow screens ---------- */
+
+/* The files table drops columns as its card gets narrow, so the actions stay visible */
+#files-card {
+    container-type: inline-size;
+}
+
+@container (max-width: 720px) {
+    .files-table .col-modified {
+        display: none;
+    }
+}
+
+@container (max-width: 520px) {
+    .files-table .col-type {
+        display: none;
+    }
+
+    .files-table th,
+    .files-table td {
+        padding-left: var(--space-1);
+        padding-right: var(--space-1);
+    }
+}
+
+@media (max-width: 640px) {
+
+    .toolbar {
+        margin-left: 0;
+    }
+
+    .model-grid {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    }
+}
+
+/* ---------- Additions ---------- */
+
+/* Ancestors of the folders that match the topic filter */
+#menu .menu-item.muted .node-name {
+    color: var(--color-text-muted);
+}
+
+.modal-viewer-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.modal-footer .button.danger {
+    background: var(--color-error);
+    border-color: var(--color-error);
+    color: var(--color-surface);
+}

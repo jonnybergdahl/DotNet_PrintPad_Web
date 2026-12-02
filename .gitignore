@@ -55,3 +55,15 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# PrintPad runtime files
+printpad.auth.json
+Keys/
+ModelCache/
+publish/
+
+# IDEs and OS
+.idea/
+.vs/
+*.user
+.DS_Store
