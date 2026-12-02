@@ -13,6 +13,8 @@ A web app for keeping track of 3D designs. PrintPad shows a folder tree of your 
 
 ---
 
+![A design folder in PrintPad: the folder tree, topics, 3D previews of the models and the description](docs/images/folder-light.png)
+
 ## What you can do with PrintPad
 
 - Browse your design folders in a tree, or jump to one with the search field
@@ -22,6 +24,26 @@ A web app for keeping track of 3D designs. PrintPad shows a folder tree of your 
 - Upload files by dragging them onto the page, and download, rename or delete them
 - Create, rename, move and delete folders
 - Let AI assistants such as Claude browse your designs and edit descriptions and topics through the built-in MCP server
+
+## Screenshots
+
+**Dark mode**, with the download menu of a model: the file itself, or the model as STL or 3MF.
+
+![A design folder in dark mode, with a model's download menu open](docs/images/folder-dark.png)
+
+**Large view**: open a model in a dialog to turn it around.
+
+![A SolidCraft design in the large 3D view](docs/images/model-view.png)
+
+**Editing the description** in Markdown, with a live preview.
+
+![The description editor, with Markdown on the left and the preview on the right](docs/images/editor.png)
+
+**On a phone**, the folder tree is in the menu.
+
+<p align="center">
+  <img src="docs/images/phone.png" alt="PrintPad on a phone, showing a design folder in dark mode" width="300" />
+</p>
 
 ## How your designs are stored
 

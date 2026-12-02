@@ -174,3 +174,5 @@ The look is clean and quiet. Before adding something, ask whether it's needed.
 ## Documentation
 
 The user documentation is `README.md`. When a change alters what it describes (features, settings, the MCP tools, the file layout), update it in the same change.
+
+`docs/images` holds the README's screenshots, as PNG (not WebP). They show the sample designs, run from a scratch folder as described in "Running it", at 1280×800 with a pixel ratio of 2 (the phone one at 390×844). When a change alters what one of them shows, take it again the same way.
