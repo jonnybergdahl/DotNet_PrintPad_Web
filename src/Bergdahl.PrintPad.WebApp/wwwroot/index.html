@@ -129,9 +129,12 @@
                     <form id="topics-edit" class="topics-edit inline-form" hidden novalidate>
                         <label class="field">
                             <span>Topics (comma separated)</span>
-                            <input id="topics-input" type="text" autocomplete="off" list="topics-datalist">
+                            <span class="topics-combo">
+                                <input id="topics-input" type="text" autocomplete="off" spellcheck="false"
+                                       role="combobox" aria-expanded="false" aria-controls="topic-suggestions" aria-autocomplete="list">
+                                <ul class="search-results topic-suggestions" id="topic-suggestions" role="listbox" aria-label="Existing topics" hidden></ul>
+                            </span>
                         </label>
-                        <datalist id="topics-datalist"></datalist>
                         <button id="topics-cancel" class="button secondary" type="button">Cancel</button>
                         <button id="topics-save" class="button secondary" type="submit"><span class="icon">check</span>Save topics</button>
                     </form>

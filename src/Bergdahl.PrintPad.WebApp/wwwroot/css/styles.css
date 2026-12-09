@@ -539,6 +539,38 @@
     max-width: 720px;
 }
 
+/* Existing topics suggested while typing, in the search results' dropdown */
+.topics-combo {
+    position: relative;
+    display: block;
+}
+
+.topic-suggestions {
+    max-height: min(40vh, 280px);
+    font-size: 0.9rem;
+}
+
+.topic-suggestions .search-result {
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+}
+
+.topic-suggestions .search-result .icon {
+    font-size: 18px;
+}
+
+.topic-suggestion-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.topic-suggestions .search-result .topic-suggestion-count {
+    margin-left: auto;
+}
+
 /* Card header actions (Description: Edit, or Cancel and Save) */
 .card-header .card-actions {
     display: flex;

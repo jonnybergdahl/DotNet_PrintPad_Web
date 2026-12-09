@@ -280,9 +280,8 @@ async function loadTopicList() {
         const res = await fetch('/api/topics');
         if (!res.ok) return;
         allTopics = await res.json();
-        document.getElementById('topics-datalist').innerHTML =
-            allTopics.map(t => `<option value="${escapeHtml(t.topic)}"></option>`).join('');
         if (!topicFilterPopover.hidden) renderTopicFilterList();
+        if (!topicsEdit.hidden && document.activeElement === topicsInput) updateTopicSuggestions();
     } catch { /* the filter list is a convenience */ }
 }
 
@@ -695,13 +694,16 @@ topicsView.addEventListener('click', (e) => {
 
 function openTopicsEdit() {
     loadTopicList();
-    topicsInput.value = folder.topics.join(', ');
+    topicsInput.value = folder.topics.length ? folder.topics.join(', ') + ', ' : '';
     topicsView.hidden = true;
     topicsEdit.hidden = false;
     topicsInput.focus();
+    topicsInput.setSelectionRange(topicsInput.value.length, topicsInput.value.length);
+    updateTopicSuggestions();
 }
 
 function closeTopicsEdit() {
+    closeTopicSuggestions();
     topicsEdit.hidden = true;
     topicsView.hidden = false;
 }
@@ -711,12 +713,125 @@ document.getElementById('topics-cancel').addEventListener('click', () => {
     document.getElementById('topics-edit-btn')?.focus();
 });
 
+// Suggestions: the existing topics that start with the topic at the cursor, then those that contain it,
+// each most used first, leaving out the ones already in the field. An empty topic (after a comma)
+// lists them all, alphabetically.
+
+const topicSuggestions = document.getElementById('topic-suggestions');
+let topicSuggestionItems = [];
+let topicSuggestionSelected = -1;
+
+// The topic the cursor is in: its start and end in the field, and its text
+function currentTopicToken() {
+    const value = topicsInput.value;
+    const cursor = topicsInput.selectionStart ?? value.length;
+    const start = value.lastIndexOf(',', cursor - 1) + 1;
+    const comma = value.indexOf(',', cursor);
+    const end = comma < 0 ? value.length : comma;
+    return { start, end, text: value.slice(start, end).trim().toLowerCase() };
+}
+
+function updateTopicSuggestions() {
+    const token = currentTopicToken();
+    const value = topicsInput.value;
+    const others = new Set((value.slice(0, token.start) + ',' + value.slice(token.end)).split(',')
+        .map(t => t.trim().toLowerCase()).filter(Boolean));
+    const q = token.text;
+    const candidates = allTopics.filter(t => !others.has(t.topic));
+    if (q) candidates.sort((a, b) => b.count - a.count || a.topic.localeCompare(b.topic));
+    const starts = candidates.filter(t => t.topic.startsWith(q));
+    const contains = q ? candidates.filter(t => !t.topic.startsWith(q) && t.topic.includes(q)) : [];
+    topicSuggestionItems = [...starts, ...contains];
+    // Nothing more to suggest when the topic typed is the only match
+    if (topicSuggestionItems.length === 1 && topicSuggestionItems[0].topic === q) topicSuggestionItems = [];
+    if (!topicSuggestionItems.length) {
+        closeTopicSuggestions();
+        return;
+    }
+    topicSuggestionSelected = q ? 0 : -1;
+    topicSuggestions.innerHTML = topicSuggestionItems.map((t, i) =>
+        `<li class="search-result" id="topic-suggestion-${i}" role="option" data-index="${i}">` +
+        `<span class="icon">sell</span><span class="topic-suggestion-name">${escapeHtml(t.topic)}</span>` +
+        `<small class="topic-suggestion-count">${t.count}</small></li>`).join('');
+    topicSuggestions.hidden = false;
+    topicsInput.setAttribute('aria-expanded', 'true');
+    highlightTopicSuggestion();
+}
+
+function highlightTopicSuggestion() {
+    topicSuggestions.querySelectorAll('.search-result').forEach((li, i) => {
+        li.setAttribute('aria-selected', String(i === topicSuggestionSelected));
+        if (i === topicSuggestionSelected) li.scrollIntoView({ block: 'nearest' });
+    });
+    if (topicSuggestionSelected >= 0) topicsInput.setAttribute('aria-activedescendant', `topic-suggestion-${topicSuggestionSelected}`);
+    else topicsInput.removeAttribute('aria-activedescendant');
+}
+
+function closeTopicSuggestions() {
+    topicSuggestionItems = [];
+    topicSuggestionSelected = -1;
+    topicSuggestions.hidden = true;
+    topicSuggestions.replaceChildren();
+    topicsInput.setAttribute('aria-expanded', 'false');
+    topicsInput.removeAttribute('aria-activedescendant');
+}
+
+// Puts the topic in place of the one at the cursor, followed by ", " for the next one
+function acceptTopicSuggestion(index) {
+    const item = topicSuggestionItems[index];
+    if (!item) return;
+    const token = currentTopicToken();
+    const value = topicsInput.value;
+    const before = value.slice(0, token.start).replace(/\s*$/, '');
+    const after = value.slice(token.end).replace(/^,?\s*/, '');
+    const head = (before ? before + ' ' : '') + item.topic + ', ';
+    topicsInput.value = head + after;
+    topicsInput.setSelectionRange(head.length, head.length);
+    topicsInput.focus();
+    updateTopicSuggestions();
+}
+
+topicSuggestions.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the field
+topicSuggestions.addEventListener('click', (e) => {
+    const li = e.target.closest('[data-index]');
+    if (li) acceptTopicSuggestion(Number(li.getAttribute('data-index')));
+});
+
+topicsInput.addEventListener('input', updateTopicSuggestions);
+topicsInput.addEventListener('focus', updateTopicSuggestions);
+topicsInput.addEventListener('click', updateTopicSuggestions);
+topicsInput.addEventListener('blur', closeTopicSuggestions);
+
 topicsInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
+    const open = !topicSuggestions.hidden;
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.altKey) {
         e.preventDefault();
+        if (!open) {
+            updateTopicSuggestions();
+            return;
+        }
+        const n = topicSuggestionItems.length;
+        topicSuggestionSelected = e.key === 'ArrowDown'
+            ? (topicSuggestionSelected + 1) % n
+            : (topicSuggestionSelected <= 0 ? n - 1 : topicSuggestionSelected - 1);
+        highlightTopicSuggestion();
+    } else if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && open && topicSuggestionSelected >= 0) {
+        e.preventDefault();
+        acceptTopicSuggestion(topicSuggestionSelected);
+    } else if (e.key === 'Escape') {
+        e.preventDefault();
+        if (open) {
+            closeTopicSuggestions();
+            return;
+        }
         closeTopicsEdit();
         document.getElementById('topics-edit-btn')?.focus();
     }
+});
+
+// Arrow keys and Home/End move the cursor to another topic
+topicsInput.addEventListener('keyup', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateTopicSuggestions();
 });
 
 topicsEdit.addEventListener('submit', async (e) => {
