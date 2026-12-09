@@ -6,8 +6,8 @@ namespace Bergdahl.PrintPad.WebApp.Services;
 
 /// <summary>
 /// The user-adjustable settings in printpad.json: the root folder (RootDirectory), the host names the app
-/// answers to (AllowedHosts) and SolidCraft's command line tool (SolidCraftCli). printpad.json is loaded with
-/// reloadOnChange, so saved values take effect at once.
+/// answers to (AllowedHosts), SolidCraft's command line tool (SolidCraftCli) and how fine STL and 3MF downloads
+/// are (MeshQuality). printpad.json is loaded with reloadOnChange, so saved values take effect at once.
 /// </summary>
 public class AppSettingsStore
 {
@@ -18,7 +18,20 @@ public class AppSettingsStore
     private readonly object _lock = new();
     private Settings? _written;
 
-    public record Settings(string? RootDirectory, string? AllowedHosts, string? SolidCraftCli);
+    public record Settings(string? RootDirectory, string? AllowedHosts, string? SolidCraftCli, string? MeshQuality = null);
+
+    /// <summary>
+    /// How closely STL and 3MF downloads follow curved faces, as solidcraft-cli's --quality: a chord of 2e-4, 5e-5 or
+    /// 1e-5 of the model's size. The first is the default.
+    /// </summary>
+    public static readonly IReadOnlyList<string> MeshQualities = ["standard", "fine", "finest"];
+
+    /// <summary>A MeshQuality value as one of <see cref="MeshQualities"/>; blank or unknown values are the default.</summary>
+    public static string NormalizeMeshQuality(string? value)
+    {
+        var quality = value?.Trim().ToLowerInvariant();
+        return quality != null && MeshQualities.Contains(quality) ? quality : MeshQualities[0];
+    }
 
     public AppSettingsStore(IConfiguration configuration, string filePath)
     {
@@ -33,7 +46,7 @@ public class AppSettingsStore
         {
             lock (_lock)
             {
-                return _written ?? new Settings(_configuration["RootDirectory"], _configuration["AllowedHosts"], _configuration["SolidCraftCli"]);
+                return _written ?? new Settings(_configuration["RootDirectory"], _configuration["AllowedHosts"], _configuration["SolidCraftCli"], _configuration["MeshQuality"]);
             }
         }
     }
@@ -57,9 +70,12 @@ public class AppSettingsStore
             SetOrRemove(root, "RootDirectory", settings.RootDirectory);
             SetOrRemove(root, "AllowedHosts", settings.AllowedHosts);
             SetOrRemove(root, "SolidCraftCli", settings.SolidCraftCli);
+            // The default quality isn't written, like the other defaults
+            var quality = NormalizeMeshQuality(settings.MeshQuality);
+            SetOrRemove(root, "MeshQuality", quality == MeshQualities[0] ? null : quality);
             File.WriteAllText(_filePath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
 
-            _written = new Settings((string?)root["RootDirectory"], (string?)root["AllowedHosts"], (string?)root["SolidCraftCli"]);
+            _written = new Settings((string?)root["RootDirectory"], (string?)root["AllowedHosts"], (string?)root["SolidCraftCli"], (string?)root["MeshQuality"]);
             return _written;
         }
     }

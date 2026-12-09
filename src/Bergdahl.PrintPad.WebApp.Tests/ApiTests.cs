@@ -230,6 +230,40 @@ public class ApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Exports_Follow_The_Mesh_Quality_Setting()
+    {
+        if (OperatingSystem.IsWindows()) return; // the stand-in tool is a shell script
+        var log = Path.Combine(_app.Root, "cli.log");
+        var cli = _app.WriteFakeSolidCraftCli(log);
+        _app.WriteScFile("Flange/flange.sc", null);
+        var client = await _app.CreateSignedInClientAsync();
+
+        // Standard is the default, and isn't written to printpad.json
+        var saved = await client.PostAsJsonAsync("/api/settings", new { rootDirectory = _app.DesignsPath, allowedHosts = "*", solidCraftCli = cli });
+        Assert.Equal("standard", (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("meshQuality").GetString());
+        Assert.Equal("standard", (await client.GetFromJsonAsync<JsonElement>("/api/files/export-formats")).GetProperty("meshQuality").GetString());
+        await client.GetAsync("/api/files/export?path=Flange/flange.sc&format=stl");
+        Assert.EndsWith("--quality standard", File.ReadAllLines(log)[^1]);
+
+        // Unknown values are refused
+        var refused = await client.PostAsJsonAsync("/api/settings", new { rootDirectory = _app.DesignsPath, allowedHosts = "*", solidCraftCli = cli, meshQuality = "ultra" });
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        // A finer quality is passed to the tool, and makes the file again instead of using the cached one
+        saved = await client.PostAsJsonAsync("/api/settings", new { rootDirectory = _app.DesignsPath, allowedHosts = "*", solidCraftCli = cli, meshQuality = "Finest" });
+        Assert.Equal("finest", (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("meshQuality").GetString());
+        Assert.Equal("finest", (await client.GetFromJsonAsync<JsonElement>("/api/files/export-formats")).GetProperty("meshQuality").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/files/export?path=Flange/flange.sc&format=stl")).StatusCode);
+        Assert.Equal(2, File.ReadAllLines(log).Length);
+        Assert.EndsWith("--quality finest", File.ReadAllLines(log)[^1]);
+        Assert.Single(Directory.GetFiles(_app.ModelCachePath, "*.stl"));
+
+        // The 3D view's GLB doesn't depend on it
+        await client.GetAsync("/api/files/model?path=Flange/flange.sc");
+        Assert.DoesNotContain("--quality", File.ReadAllLines(log)[^1]);
+    }
+
+    [Fact]
     public async Task Nothing_Is_Exported_Without_A_Tool()
     {
         _app.WriteFile("Flange/flange.step");

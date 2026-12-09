@@ -208,7 +208,18 @@
                     <label class="field">
                         <span>SolidCraft command line tool</span>
                         <input type="text" id="settings-solidcraft-cli" autocomplete="off" spellcheck="false">
-                        <small class="field-hint" id="settings-solidcraft-hint">Shows SolidCraft files in 3D. Leave it empty to use solidcraft-cli on the PATH, or give the full path of solidcraft-cli on this server. Without it, SolidCraft files show their thumbnail.</small>
+                        <small class="field-hint" id="settings-solidcraft-hint">Shows SolidCraft files in 3D and makes STL and 3MF downloads. Leave it empty to use solidcraft-cli on the PATH, or give the full path of solidcraft-cli on this server. Without it, SolidCraft files show their thumbnail, and STL and 3MF files are made from STEP files in the browser.</small>
+                    </label>
+                    <label class="field">
+                        <span>Mesh quality</span>
+                        <span class="select">
+                            <select id="settings-mesh-quality">
+                                <option value="standard">Standard</option>
+                                <option value="fine">Fine</option>
+                                <option value="finest">Finest</option>
+                            </select>
+                        </span>
+                        <small class="field-hint">How closely STL and 3MF downloads follow curved faces. Finer meshes give smoother curves, but larger files that take longer to make.</small>
                     </label>
                 </div>
                 <div class="form-actions">

@@ -59,12 +59,15 @@ public class SolidCraftConverter
         var cli = ResolveCli(_settings.Current.SolidCraftCli)
                   ?? throw DesignException.NotFound("The SolidCraft command line tool was not found");
 
-        // One cache file per design file and format (the prefix), named after the version it was made from
+        // STL and 3MF follow the mesh quality setting; the 3D view's GLB always uses the standard quality
+        var quality = format == "glb" ? null : AppSettingsStore.NormalizeMeshQuality(_settings.Current.MeshQuality);
+
+        // One cache file per design file and format (the prefix), named after the version and quality it was made from
         var prefix = Hash(file.FullName);
-        var target = Path.Combine(_cacheDirectory, $"{prefix}-{file.LastWriteTimeUtc.Ticks}-{file.Length}.{format}");
+        var target = Path.Combine(_cacheDirectory, $"{prefix}-{file.LastWriteTimeUtc.Ticks}-{file.Length}{(quality == null ? "" : "-" + quality)}.{format}");
         if (File.Exists(target)) return target;
 
-        var task = _running.GetOrAdd(target, _ => new Lazy<Task<string>>(() => ConvertAsync(cli, file.FullName, target, prefix, format))).Value;
+        var task = _running.GetOrAdd(target, _ => new Lazy<Task<string>>(() => ConvertAsync(cli, file.FullName, target, prefix, format, quality))).Value;
         try
         {
             return await task.WaitAsync(ct);
@@ -75,7 +78,7 @@ public class SolidCraftConverter
         }
     }
 
-    private async Task<string> ConvertAsync(string cli, string source, string target, string prefix, string format)
+    private async Task<string> ConvertAsync(string cli, string source, string target, string prefix, string format, string? quality)
     {
         await _slots.WaitAsync();
         try
@@ -86,7 +89,7 @@ public class SolidCraftConverter
             var temp = Path.Combine(_cacheDirectory, $"{prefix}-{Guid.NewGuid():N}.tmp.{format}");
             try
             {
-                await RunAsync(cli, source, temp);
+                await RunAsync(cli, source, temp, quality);
                 if (!File.Exists(temp)) throw new InvalidOperationException("solidcraft-cli wrote no file");
                 File.Move(temp, target, overwrite: true);
             }
@@ -110,7 +113,7 @@ public class SolidCraftConverter
         }
     }
 
-    private static async Task RunAsync(string cli, string source, string output)
+    private static async Task RunAsync(string cli, string source, string output, string? quality)
     {
         var start = new ProcessStartInfo(cli)
         {
@@ -120,6 +123,11 @@ public class SolidCraftConverter
             RedirectStandardError = true,
         };
         foreach (var arg in new[] { "run", "--in", source, "--out", output, "--quiet" }) start.ArgumentList.Add(arg);
+        if (quality != null)
+        {
+            start.ArgumentList.Add("--quality");
+            start.ArgumentList.Add(quality);
+        }
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"Could not start {cli}");
         var stdout = process.StandardOutput.ReadToEndAsync();

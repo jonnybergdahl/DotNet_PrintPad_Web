@@ -24,6 +24,7 @@ public class SettingsController : ControllerBase
         public string? RootDirectory { get; set; }
         public string? AllowedHosts { get; set; }
         public string? SolidCraftCli { get; set; }
+        public string? MeshQuality { get; set; }
     }
 
     [HttpGet]
@@ -57,11 +58,17 @@ public class SettingsController : ControllerBase
             return BadRequest(new { error = $"The file {solidCraftCli} does not exist" });
         }
 
+        var meshQuality = input.MeshQuality?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(meshQuality) && !AppSettingsStore.MeshQualities.Contains(meshQuality))
+        {
+            return BadRequest(new { error = $"Unknown mesh quality: {meshQuality}" });
+        }
+
         try
         {
-            var saved = _store.Save(new AppSettingsStore.Settings(rootDirectory, allowedHosts, solidCraftCli));
-            _logger.LogInformation("Settings updated: RootDirectory={RootDirectory}, AllowedHosts={AllowedHosts}, SolidCraftCli={SolidCraftCli}",
-                saved.RootDirectory, saved.AllowedHosts, saved.SolidCraftCli);
+            var saved = _store.Save(new AppSettingsStore.Settings(rootDirectory, allowedHosts, solidCraftCli, meshQuality));
+            _logger.LogInformation("Settings updated: RootDirectory={RootDirectory}, AllowedHosts={AllowedHosts}, SolidCraftCli={SolidCraftCli}, MeshQuality={MeshQuality}",
+                saved.RootDirectory, saved.AllowedHosts, saved.SolidCraftCli, AppSettingsStore.NormalizeMeshQuality(saved.MeshQuality));
             return Ok(SettingsResponse(saved));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -76,6 +83,7 @@ public class SettingsController : ControllerBase
         rootDirectory = settings.RootDirectory,
         allowedHosts = settings.AllowedHosts,
         solidCraftCli = settings.SolidCraftCli,
+        meshQuality = AppSettingsStore.NormalizeMeshQuality(settings.MeshQuality),
         // The tool that is used: the setting, else solidcraft-cli on the PATH; null when there is none
         solidCraftCliPath = SolidCraftConverter.ResolveCli(settings.SolidCraftCli),
         // The folder the setting points at, as the server resolves it

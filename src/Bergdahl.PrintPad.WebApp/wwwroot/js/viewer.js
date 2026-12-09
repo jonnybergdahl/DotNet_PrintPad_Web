@@ -7,6 +7,9 @@
 // solidcraft-cli (/api/files/model), which need no worker. The meshes are kept per file for as long as the
 // page is open.
 //
+// Without solidcraft-cli on the server, STEP files are also downloaded as STL and 3MF made here (exportStep),
+// from a mesh as fine as the mesh quality setting asks for.
+//
 // Every view draws with one shared WebGL renderer and copies the picture into its own 2D canvas. Browsers only
 // allow a handful of WebGL contexts per page, and a folder can hold many models.
 //
@@ -55,10 +58,10 @@ const ModelViewer = (() => {
             importScripts(${JSON.stringify(OCCT_BASE + 'occt-import-js.js')});
             const ready = occtimportjs({ locateFile: (name) => ${JSON.stringify(OCCT_BASE)} + name });
             onmessage = async (e) => {
-                const { id, buffer } = e.data;
+                const { id, buffer, params } = e.data;
                 try {
                     const occt = await ready;
-                    const result = occt.ReadStepFile(new Uint8Array(buffer), null);
+                    const result = occt.ReadStepFile(new Uint8Array(buffer), params || null);
                     if (!result || !result.success) throw new Error('This is not a STEP file PrintPad can read');
                     const meshes = [];
                     const transfer = [];
@@ -97,18 +100,23 @@ const ModelViewer = (() => {
         return worker;
     }
 
+    // The meshes of the STEP file at url. params (occt-import-js's) sets the units and how fine the mesh is;
+    // null is the library's default, used by the 3D views.
+    async function readStep(url, params = null) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Could not load the file (${res.status})`);
+        const buffer = await res.arrayBuffer();
+        return new Promise((resolve, reject) => {
+            const id = nextRequestId++;
+            pendingParses.set(id, { resolve, reject });
+            getWorker().postMessage({ id, buffer, params }, [buffer]);
+        });
+    }
+
+    // The 3D views' meshes, kept per file
     function parseStep(url) {
         if (!meshCache.has(url)) {
-            const promise = (async () => {
-                const res = await fetch(url);
-                if (!res.ok) throw new Error(`Could not load the file (${res.status})`);
-                const buffer = await res.arrayBuffer();
-                return new Promise((resolve, reject) => {
-                    const id = nextRequestId++;
-                    pendingParses.set(id, { resolve, reject });
-                    getWorker().postMessage({ id, buffer }, [buffer]);
-                });
-            })();
+            const promise = readStep(url);
             promise.catch(() => meshCache.delete(url));
             meshCache.set(url, promise);
         }
@@ -225,6 +233,213 @@ const ModelViewer = (() => {
         if (format === 'glb') return loadGlb(url);
         const [meshes] = await Promise.all([parseStep(url), loadThree()]);
         return meshes;
+    }
+
+    // ---------- STL and 3MF made in the browser (STEP files, when the server has no solidcraft-cli) ----------
+
+    const EXPORT_FORMATS = ['stl', '3mf'];
+
+    // The mesh quality setting as occt-import-js parameters. The chords are those of solidcraft-cli's --quality
+    // (2e-4, 5e-5 and 1e-5 of the model's size), so both ways of making a download give much the same mesh.
+    const EXPORT_QUALITY = {
+        standard: { linearDeflection: 2e-4, angularDeflection: 0.5 },
+        fine: { linearDeflection: 5e-5, angularDeflection: 0.25 },
+        finest: { linearDeflection: 1e-5, angularDeflection: 0.1 },
+    };
+
+    // The meshes with the vertices that share a position merged, so each body is one closed mesh, as slicers
+    // expect. OpenCascade gives every face its own vertices, but neighbouring faces share their edge points.
+    function weld(meshes) {
+        const bodies = [];
+        for (const m of meshes) {
+            const lookup = new Map();
+            const vertices = [];
+            const remap = new Uint32Array(m.position.length / 3);
+            for (let i = 0; i < remap.length; i++) {
+                const x = m.position[i * 3], y = m.position[i * 3 + 1], z = m.position[i * 3 + 2];
+                const key = `${x},${y},${z}`;
+                let v = lookup.get(key);
+                if (v === undefined) {
+                    v = vertices.length / 3;
+                    lookup.set(key, v);
+                    vertices.push(x, y, z);
+                }
+                remap[i] = v;
+            }
+            const triangles = [];
+            for (let i = 0; i < m.index.length; i += 3) {
+                const a = remap[m.index[i]], b = remap[m.index[i + 1]], c = remap[m.index[i + 2]];
+                if (a !== b && b !== c && a !== c) triangles.push(a, b, c);
+            }
+            if (triangles.length) bodies.push({ name: m.name || '', vertices: Float32Array.from(vertices), triangles: Uint32Array.from(triangles) });
+        }
+        return bodies;
+    }
+
+    function toStl(bodies) {
+        let count = 0;
+        for (const body of bodies) count += body.triangles.length / 3;
+        const buffer = new ArrayBuffer(84 + count * 50);
+        const data = new DataView(buffer);
+        // The 80-byte header must not start with "solid", or readers take the file for text STL
+        const header = 'Binary STL made by PrintPad';
+        for (let i = 0; i < header.length; i++) data.setUint8(i, header.charCodeAt(i));
+        data.setUint32(80, count, true);
+        let o = 84;
+        for (const { vertices: v, triangles: t } of bodies) {
+            for (let i = 0; i < t.length; i += 3) {
+                const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3;
+                const ux = v[b] - v[a], uy = v[b + 1] - v[a + 1], uz = v[b + 2] - v[a + 2];
+                const wx = v[c] - v[a], wy = v[c + 1] - v[a + 1], wz = v[c + 2] - v[a + 2];
+                const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+                const length = Math.hypot(nx, ny, nz) || 1;
+                for (const value of [nx / length, ny / length, nz / length,
+                    v[a], v[a + 1], v[a + 2], v[b], v[b + 1], v[b + 2], v[c], v[c + 1], v[c + 2]]) {
+                    data.setFloat32(o, value, true);
+                    o += 4;
+                }
+                data.setUint16(o, 0, true);
+                o += 2;
+            }
+        }
+        return new Blob([buffer], { type: 'model/stl' });
+    }
+
+    function xmlEscape(text) {
+        return text.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]);
+    }
+
+    // The shortest number that reads back as the same 32-bit float: 27.8, not 27.799999237060547
+    function xmlNumber(value) {
+        for (let digits = 1; digits < 9; digits++) {
+            const short = Number(value.toPrecision(digits));
+            if (Math.fround(short) === value) return String(short);
+        }
+        return String(value);
+    }
+
+    // The 3MF model part: one object per body, like SolidCraft's 3MF files, so a slicer can place them apart
+    function threeMfModel(bodies, title) {
+        const parts = [
+            '<?xml version="1.0" encoding="UTF-8"?>\n',
+            '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n',
+            `<metadata name="Title">${xmlEscape(title)}</metadata>\n`,
+            '<metadata name="Application">PrintPad</metadata>\n<resources>\n',
+        ];
+        bodies.forEach((body, i) => {
+            const name = body.name ? ` name="${xmlEscape(body.name)}"` : '';
+            const lines = [`<object id="${i + 1}" type="model"${name}><mesh><vertices>`];
+            const v = body.vertices, t = body.triangles;
+            for (let j = 0; j < v.length; j += 3) {
+                lines.push(`<vertex x="${xmlNumber(v[j])}" y="${xmlNumber(v[j + 1])}" z="${xmlNumber(v[j + 2])}"/>`);
+            }
+            lines.push('</vertices><triangles>');
+            for (let j = 0; j < t.length; j += 3) lines.push(`<triangle v1="${t[j]}" v2="${t[j + 1]}" v3="${t[j + 2]}"/>`);
+            lines.push('</triangles></mesh></object>\n');
+            parts.push(lines.join('\n'));
+        });
+        parts.push('</resources>\n<build>\n');
+        bodies.forEach((_, i) => parts.push(`<item objectid="${i + 1}"/>\n`));
+        parts.push('</build>\n</model>\n');
+        return parts.join('');
+    }
+
+    const CONTENT_TYPES = '<?xml version="1.0" encoding="UTF-8"?>\n'
+        + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        + '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+        + '</Types>\n';
+    const RELATIONSHIPS = '<?xml version="1.0" encoding="UTF-8"?>\n'
+        + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        + '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
+        + '</Relationships>\n';
+
+    let crcTable = null;
+    function crc32(bytes) {
+        if (!crcTable) {
+            crcTable = new Uint32Array(256);
+            for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+                crcTable[n] = c >>> 0;
+            }
+        }
+        let crc = 0xFFFFFFFF;
+        for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    // Deflated with the browser's own CompressionStream; stored as is where there is none
+    async function deflate(bytes) {
+        if (typeof CompressionStream === 'undefined') return null;
+        const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+        return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+
+    // A zip file (a 3MF file is one) of files given as { name, text }
+    async function zip(files, type) {
+        const now = new Date();
+        const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+        const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+        const parts = [];
+        const directory = [];
+        let offset = 0;
+        for (const file of files) {
+            const name = new TextEncoder().encode(file.name);
+            const data = new TextEncoder().encode(file.text);
+            const compressed = await deflate(data);
+            const body = compressed || data;
+            const fields = (view, at) => {
+                view.setUint16(at, 20, true); // version needed: 2.0
+                view.setUint16(at + 2, 0x0800, true); // UTF-8 names
+                view.setUint16(at + 4, compressed ? 8 : 0, true);
+                view.setUint16(at + 6, time, true);
+                view.setUint16(at + 8, date, true);
+                view.setUint32(at + 10, crc32(data), true);
+                view.setUint32(at + 14, body.length, true);
+                view.setUint32(at + 18, data.length, true);
+                view.setUint16(at + 22, name.length, true);
+            };
+            const local = new DataView(new ArrayBuffer(30));
+            local.setUint32(0, 0x04034B50, true);
+            fields(local, 4);
+            parts.push(local.buffer, name, body);
+            const entry = new DataView(new ArrayBuffer(46));
+            entry.setUint32(0, 0x02014B50, true);
+            entry.setUint16(4, 20, true); // made by: 2.0
+            fields(entry, 6);
+            entry.setUint32(42, offset, true);
+            directory.push(entry.buffer, name);
+            offset += 30 + name.length + body.length;
+        }
+        const directorySize = directory.reduce((sum, part) => sum + part.byteLength, 0);
+        const end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054B50, true);
+        end.setUint16(8, files.length, true);
+        end.setUint16(10, files.length, true);
+        end.setUint32(12, directorySize, true);
+        end.setUint32(16, offset, true);
+        return new Blob([...parts, ...directory, end.buffer], { type });
+    }
+
+    function to3mf(bodies, title) {
+        return zip([
+            { name: '[Content_Types].xml', text: CONTENT_TYPES },
+            { name: '_rels/.rels', text: RELATIONSHIPS },
+            { name: '3D/3dmodel.model', text: threeMfModel(bodies, title) },
+        ], 'model/3mf');
+    }
+
+    /**
+     * The STEP file at url as an STL or 3MF file (format "stl" or "3mf") in millimetres. quality is the mesh
+     * quality setting ("standard", "fine" or "finest"); title names the model inside a 3MF file. Resolves to a Blob.
+     */
+    async function exportStep(url, format, title, quality = 'standard') {
+        const params = { linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio',
+            ...(EXPORT_QUALITY[quality] || EXPORT_QUALITY.standard) };
+        const bodies = weld(await readStep(url, params));
+        if (!bodies.length) throw new Error('This file holds no geometry');
+        return format === '3mf' ? to3mf(bodies, title) : toStl(bodies);
     }
 
     // ---------- Rendering ----------
@@ -569,5 +784,5 @@ const ModelViewer = (() => {
         }
     }, true);
 
-    return { create, disposeAll, openModal, closeModal };
+    return { create, disposeAll, openModal, closeModal, exportStep, EXPORT_FORMATS };
 })();

@@ -20,11 +20,13 @@ public class FilesController : ControllerBase
 
     private readonly DesignLibrary _library;
     private readonly SolidCraftConverter _converter;
+    private readonly AppSettingsStore _settings;
 
-    public FilesController(DesignLibrary library, SolidCraftConverter converter)
+    public FilesController(DesignLibrary library, SolidCraftConverter converter, AppSettingsStore settings)
     {
         _library = library;
         _converter = converter;
+        _settings = settings;
     }
 
     public class RenameRequest
@@ -103,8 +105,12 @@ public class FilesController : ControllerBase
 
     /// <summary>The formats designs can be downloaded as; none when no solidcraft-cli is set up.</summary>
     [HttpGet("export-formats")]
-    public IActionResult ExportFormats() =>
-        Ok(new { formats = _converter.IsAvailable ? SolidCraftConverter.ExportFormats : [] });
+    public IActionResult ExportFormats() => Ok(new
+    {
+        formats = _converter.IsAvailable ? SolidCraftConverter.ExportFormats : [],
+        // Also used by the page when it makes STL and 3MF files from STEP files itself, without the tool
+        meshQuality = AppSettingsStore.NormalizeMeshQuality(_settings.Current.MeshQuality),
+    });
 
     /// <summary>A SolidCraft (.sc) or STEP file as an STL or 3MF download, made with solidcraft-cli.</summary>
     [HttpGet("export")]

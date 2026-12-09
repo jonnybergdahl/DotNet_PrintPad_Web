@@ -747,14 +747,20 @@ topicsEdit.addEventListener('submit', async (e) => {
 const modelsCard = document.getElementById('models-card');
 const modelGrid = document.getElementById('model-grid');
 
-// The mesh formats (stl, 3mf) models can be downloaded as; none when the server has no solidcraft-cli
+// The mesh formats (stl, 3mf) the server can make from models; none when it has no solidcraft-cli
 let exportFormats = [];
+// The mesh quality setting, for the STL and 3MF files the page makes itself
+let meshQuality = 'standard';
 
 async function loadExportFormats() {
     let formats = [];
     try {
         const res = await fetch('/api/files/export-formats');
-        if (res.ok) formats = (await res.json()).formats;
+        if (res.ok) {
+            const data = await res.json();
+            formats = data.formats;
+            meshQuality = data.meshQuality || 'standard';
+        }
     } catch {
         // Downloads of the files themselves still work
     }
@@ -766,12 +772,18 @@ async function loadExportFormats() {
     }
 }
 
+// Whether the page makes the model's STL and 3MF files itself: STEP files, when the server has no solidcraft-cli
+function exportsInBrowser(model) {
+    return exportFormats.length === 0 && ['step', 'stp'].includes(extensionOf(model.name));
+}
+
 /**
- * The download button of a model: a link to the file, or, when the server can make meshes, a menu with the file
- * itself and the mesh formats.
+ * The download button of a model: a link to the file, or a menu with the file itself and the mesh formats, made by
+ * the server when it can, else by the page for STEP files.
  */
 function modelDownloadControl(model, menuClass = '') {
-    if (exportFormats.length === 0) {
+    const formats = exportsInBrowser(model) ? ModelViewer.EXPORT_FORMATS : exportFormats;
+    if (formats.length === 0) {
         const link = document.createElement('a');
         link.className = 'icon-button';
         link.href = downloadUrl(model.path);
@@ -790,7 +802,7 @@ function modelDownloadControl(model, menuClass = '') {
         </button>
         <div class="dropdown-menu" role="menu" hidden>
             <a class="dropdown-item" href="${downloadUrl(model.path)}" role="menuitem"><span class="icon">download</span>Original (.${escapeHtml(ext)})</a>
-            ${exportFormats.map(f => `<button class="dropdown-item" type="button" role="menuitem" data-export="${f}"><span class="icon">view_in_ar</span>${f.toUpperCase()} (.${f})</button>`).join('')}
+            ${formats.map(f => `<button class="dropdown-item" type="button" role="menuitem" data-export="${f}"><span class="icon">view_in_ar</span>${f.toUpperCase()} (.${f})</button>`).join('')}
         </div>`;
     dropdown.addEventListener('click', (e) => {
         const item = e.target.closest('[data-export]');
@@ -804,12 +816,23 @@ async function downloadExport(model, format) {
     const name = model.name.replace(/\.[^.]+$/, '') + '.' + format;
     const making = showToast(`Making ${name}…`, 'info', 0);
     try {
-        const res = await fetch(`/api/files/export?path=${encodeURIComponent(model.path)}&format=${format}`);
-        if (!res.ok) {
-            showToast(await readError(res, `Could not make ${name}`), 'error');
-            return;
+        let blob;
+        if (exportsInBrowser(model)) {
+            try {
+                blob = await ModelViewer.exportStep(rawUrl(model.path, model.modified), format, name.replace(/\.[^.]+$/, ''), meshQuality);
+            } catch (err) {
+                showToast(err.message || `Could not make ${name}`, 'error');
+                return;
+            }
+        } else {
+            const res = await fetch(`/api/files/export?path=${encodeURIComponent(model.path)}&format=${format}`);
+            if (!res.ok) {
+                showToast(await readError(res, `Could not make ${name}`), 'error');
+                return;
+            }
+            blob = await res.blob();
         }
-        const url = URL.createObjectURL(await res.blob());
+        const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
         link.download = name;
@@ -1157,7 +1180,7 @@ function renderFiles() {
     // Model files get the same download menu as their cards (the file itself, STL and 3MF)
     for (const slot of filesBody.querySelectorAll('[data-download-slot]')) {
         const { path, name } = slot.closest('tr').dataset;
-        slot.replaceWith(modelDownloadControl({ path, name }));
+        slot.replaceWith(modelDownloadControl(folder.models.find(m => m.path === path) || { path, name }));
     }
     filesBody.closest('.table-wrap').hidden = rows.length === 0;
     filesEmpty.hidden = rows.length > 0;

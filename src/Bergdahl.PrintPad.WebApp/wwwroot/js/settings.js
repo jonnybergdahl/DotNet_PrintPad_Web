@@ -1,4 +1,4 @@
-// Settings page (General: root folder and allowed hosts; MCP server) and the Change password form on the
+// Settings page (General: root folder, allowed hosts, SolidCraft tool and mesh quality; MCP server) and the Change password form on the
 // Account page. Both pages are opened from the account menu.
 // Loaded before app.js; uses showToast, readError and loadMenu from app.js only when the user acts,
 // after all scripts have loaded.
@@ -21,6 +21,7 @@ const rootDirHint = document.getElementById('settings-root-hint');
 const inputAllowedHosts = document.getElementById('settings-allowed-hosts');
 const inputSolidCraftCli = document.getElementById('settings-solidcraft-cli');
 const solidCraftHint = document.getElementById('settings-solidcraft-hint');
+const inputMeshQuality = document.getElementById('settings-mesh-quality');
 const SOLIDCRAFT_HINT = solidCraftHint.textContent;
 const ROOT_HINT = rootDirHint.textContent;
 
@@ -32,6 +33,7 @@ function renderGeneralSettings(data) {
     inputSolidCraftCli.value = data.solidCraftCli || '';
     inputSolidCraftCli.placeholder = 'solidcraft-cli';
     solidCraftHint.textContent = `${SOLIDCRAFT_HINT} Now: ${data.solidCraftCliPath || 'not found'}`;
+    inputMeshQuality.value = data.meshQuality || 'standard';
     rootDirHint.textContent = `${ROOT_HINT} Now: ${data.rootPath}`;
 }
 
@@ -54,7 +56,7 @@ settingsForm.addEventListener('submit', async (e) => {
         const res = await fetch('/api/settings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ rootDirectory: inputRootDir.value, allowedHosts: inputAllowedHosts.value, solidCraftCli: inputSolidCraftCli.value })
+            body: JSON.stringify({ rootDirectory: inputRootDir.value, allowedHosts: inputAllowedHosts.value, solidCraftCli: inputSolidCraftCli.value, meshQuality: inputMeshQuality.value })
         });
         if (!res.ok) {
             showToast(await readError(res, 'Failed to save settings'), 'error');
@@ -62,7 +64,7 @@ settingsForm.addEventListener('submit', async (e) => {
         }
         renderGeneralSettings(await res.json());
         settingsStatus.textContent = 'Settings saved.';
-        // The root folder and the SolidCraft tool may have changed
+        // The root folder, the SolidCraft tool and the mesh quality may have changed
         loadMenu();
         loadTopicList();
         loadExportFormats();
