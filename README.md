@@ -73,7 +73,11 @@ Names that start with a dot, and NAS system folders such as `@eaDir` and `#recyc
 
 ## The folder page
 
-- **Heading and topics**: the folder's name, with its topics below it. Select a topic to filter the tree by it, or the pencil to edit the topics. While you edit them, PrintPad suggests the topics other folders already use, matching what you type; pick one with the arrow keys and Enter or Tab, or with the mouse.
+- **Heading and topics**: the folder's name, with its topics below it. Select a topic to filter the tree by it, or the pencil to edit the topics.
+  - In the Topics field, type a topic and press Enter, comma or space. Each topic shows as a chip with a button to remove it, and Backspace in the empty field removes the last one. A folder can have up to 20 topics.
+  - Topics are lower case letters, digits and hyphens (for example `3d-printing`), at most 50 characters.
+  - While you type, PrintPad suggests the topics other folders already use, matching what you type. Pick one with the arrow keys and Enter, or with the mouse. The arrow keys in the empty field list the most used topics.
+  - Enter in the empty field saves the topics, and Escape cancels.
 - **Models**: one card per model file. STEP models and SolidCraft designs load in a 3D view: drag to rotate, right-drag or Shift-drag to pan, scroll to zoom, double-click to reset. **Large view** opens the model in a dialog. **Download** gets the file itself, or the model as **STL** or **3MF**, ready for a slicer. When SolidCraft's command line tool is on the server, it makes these for STEP models and SolidCraft designs. Without it, your browser makes them for STEP models (SolidCraft designs then offer only the file itself). **Mesh quality** in **Settings** sets how smooth curved faces are. The 3D viewer (three.js and OpenCascade, about 8 MB) is loaded from the jsDelivr CDN the first time a folder with a STEP file is opened.
 - **Description**: `description.md`, rendered. **Edit** opens the Markdown editor; **Save** (or Ctrl/⌘ S) writes the file. Images pasted or dropped into the editor are stored in the folder. Relative links point at files in the folder (`[drawing](drawing.pdf)`) or at other folders (`[lid](../Lid)`); a link starting with `/` starts at the root folder.
 - **Files**: the files in the folder (subfolders are in the menu). Images, PDFs and text open in the browser when you select their name; use the buttons to download, rename or delete any file. Model files have the same download menu as their cards.

@@ -500,75 +500,51 @@
     font-size: 18px;
 }
 
-.topic-chip {
-    display: inline-flex;
-    align-items: center;
-    height: 26px;
-    padding: 0 10px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-muted);
-    font: inherit;
-    font-size: 0.8rem;
-    font-weight: 500;
+/* The folder's topics in view mode: the template's .tag-row, with each topic a button that toggles it in the topic filter */
+.topics-view .tag {
+    font-family: inherit;
     cursor: pointer;
 }
 
-.topic-chip:hover {
-    background: var(--color-surface-hover);
-    color: var(--color-text);
+.topics-view .tag:hover {
+    border-color: var(--color-text-muted);
 }
 
-.topic-chip.selected {
+.topics-view .tag[aria-pressed="true"] {
     background: var(--color-accent-soft);
     border-color: transparent;
     color: var(--color-accent);
 }
 
-.topic-chip:focus-visible {
+.topics-view .tag:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
 }
 
 .topics-empty {
-    font-size: 0.9rem;
+    margin: 0;
+    font-size: 0.85rem;
 }
 
 .topics-edit {
     max-width: 720px;
 }
 
-/* Existing topics suggested while typing, in the search results' dropdown */
-.topics-combo {
-    position: relative;
-    display: block;
+/* Both buttons line up with the tags box, not with the hint below it */
+.topics-edit .field:has(.field-hint) ~ .button {
+    margin-bottom: calc(0.8rem * 1.5 + var(--space-1));
 }
 
-.topic-suggestions {
-    max-height: min(40vh, 280px);
-    font-size: 0.9rem;
-}
+/* Narrow screens: the field takes the whole width, with the buttons on a row below it
+   (.inline-form in the selectors outweighs the .inline-form rules further down) */
+@media (max-width: 560px) {
+    .topics-edit.inline-form .field {
+        flex-basis: 100%;
+    }
 
-.topic-suggestions .search-result {
-    padding-top: var(--space-1);
-    padding-bottom: var(--space-1);
-}
-
-.topic-suggestions .search-result .icon {
-    font-size: 18px;
-}
-
-.topic-suggestion-name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.topic-suggestions .search-result .topic-suggestion-count {
-    margin-left: auto;
+    .topics-edit.inline-form .field:has(.field-hint) ~ .button {
+        margin-bottom: 0;
+    }
 }
 
 /* Card header actions (Description: Edit, or Cancel and Save) */

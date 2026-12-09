@@ -127,14 +127,15 @@
                 <div class="topics-bar" aria-label="Topics">
                     <div id="topics-view" class="topics-view"></div>
                     <form id="topics-edit" class="topics-edit inline-form" hidden novalidate>
-                        <label class="field">
-                            <span>Topics (comma separated)</span>
-                            <span class="topics-combo">
-                                <input id="topics-input" type="text" autocomplete="off" spellcheck="false"
-                                       role="combobox" aria-expanded="false" aria-controls="topic-suggestions" aria-autocomplete="list">
-                                <ul class="search-results topic-suggestions" id="topic-suggestions" role="listbox" aria-label="Existing topics" hidden></ul>
-                            </span>
-                        </label>
+                        <!-- Tags input from the template: see js/tags.js. The hidden input holds the topics as a comma-separated list. -->
+                        <div class="field">
+                            <label for="topics-input">Topics</label>
+                            <div class="tags" data-tags data-tags-max="20">
+                                <input id="topics-input" class="tags-input" type="text" autocomplete="off" spellcheck="false" aria-describedby="topics-hint">
+                                <input id="topics-value" type="hidden" name="topics" value="">
+                            </div>
+                            <small class="field-hint" id="topics-hint">Press Enter, comma or space after each topic. Up to 20.</small>
+                        </div>
                         <button id="topics-cancel" class="button secondary" type="button">Cancel</button>
                         <button id="topics-save" class="button secondary" type="submit"><span class="icon">check</span>Save topics</button>
                     </form>
@@ -343,6 +344,7 @@
 <div id="toast-container" aria-live="polite"></div>
 
 <script src="js/shell.js"></script>
+<script src="js/tags.js"></script>
 <script src="js/viewer.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/app.js"></script>

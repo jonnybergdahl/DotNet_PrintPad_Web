@@ -30,9 +30,10 @@ The root folder (`RootDirectory` in `printpad.json`, default `Designs`) holds th
 | `index.html` | The shell and all pages (folder, Settings, Account), plus the large model view and the confirm dialog. |
 | `login.html` | Sign-in and first-run account creation. Served without signing in. |
 | `css/theme.css` | Design tokens (colours, spacing, sizes) for light and dark. Copied unchanged from the template. |
-| `css/app.css` | Layout and base components (`.card`, `.card-header`, `.grid`, `.table`, `.list`, `.button`, `.icon-button`, `.dropdown`, form controls, `.muted`). Copied unchanged from the template. |
+| `css/app.css` | Layout and base components (`.card`, `.card-header`, `.grid`, `.table`, `.list`, `.button`, `.icon-button`, `.dropdown`, form controls, the tags input, `.muted`). Copied unchanged from the template. |
 | `css/styles.css` | PrintPad's own styles on top of the template: tree, topic filter, folder page, model cards, files table, Toast UI editor, dialogs, toasts, and PrintPad's extra tokens. |
 | `js/theme.js` | Theme switching. Copied unchanged from the template. Loaded in `<head>` without `defer` to avoid a flash of the wrong theme. |
+| `js/tags.js` | The tags input (chips and suggestions), copied from the template. Its only change, marked in the file: suggestions come from `/api/topics`, most used first. Used for a folder's topics. |
 | `js/shell.js` | Page switching (`showAppPage`, `activePage`), the mobile menu drawer, dropdown menus, the signed-in user's name, logout, app name and year. Adapted from the template's `app.js`. |
 | `js/viewer.js` | `ModelViewer`: STEP and SolidCraft files in interactive 3D views, and the large view dialog. Loads three.js 0.147 and occt-import-js 0.0.23 from jsDelivr on first use, parses STEP files in a web worker, reads the GLB meshes of `.sc` files from `/api/files/model` (turning glTF's Y-up metres into Z-up millimetres, and leaving their colours to the theme like STEP files without colours), falls back to the `.sc` thumbnail when there is no mesh, and draws every view with one shared WebGL renderer copied into a 2D canvas per view (browsers allow only a few WebGL contexts per page). `exportStep` makes STL and 3MF files from STEP files in the browser, for servers without `solidcraft-cli`: it parses the file again as fine as the mesh quality setting asks (the same chord ratios as `solidcraft-cli --quality`), merges shared vertices so each body is a closed mesh, and writes binary STL, or 3MF as a zip deflated with `CompressionStream`. |
 | `js/settings.js` | The Settings page (General, MCP server) and the Change password form on the Account page. |
@@ -41,7 +42,7 @@ The root folder (`RootDirectory` in `printpad.json`, default `Designs`) holds th
 | `assets/app-icon.svg` | PrintPad's icon, shown with the app name in the top bar and on the login card. |
 | `assets/favicon.svg` | Favicon, the blue "e" from the Bergdahl logo. `favicon.ico` is the fallback. |
 
-All scripts are classic scripts sharing one global scope, loaded at the end of `<body>` in the order `shell.js`, `viewer.js`, `settings.js`, `app.js`, `search.js`. Don't use ES modules. A script may call functions from a later one only from event handlers, after all scripts have loaded. Top-level names must be unique across the files.
+All scripts are classic scripts sharing one global scope, loaded at the end of `<body>` in the order `shell.js`, `tags.js`, `viewer.js`, `settings.js`, `app.js`, `search.js`. Don't use ES modules. A script may call functions from a later one only from event handlers, after all scripts have loaded. Top-level names must be unique across the files.
 
 Files that `login.html` uses must be listed in `publicFiles` in `Program.cs` (and in `App_Page_Redirects_To_Login_And_Login_Page_Is_Public` in `ApiTests.cs`). Everything else requires a signed-in user.
 
@@ -77,7 +78,7 @@ The shell is a CSS grid in `.app`:
 - **Search**: results show as you type (from 2 characters). Ctrl/⌘ K or `/` focuses it, arrow keys and Enter pick a result, Escape closes. Below 560px wide the field collapses to a search icon in the actions, and opening it covers the whole top bar.
 - **Left menu**: the root folder's name as the section heading (a link to the root, and the drop zone for moving folders there) with the topic filter button, then the folder tree (`#menu`, rendered by `app.js`). The tree scrolls on its own below the heading. Folders that hold model files get the `deployed_code` icon.
 - **Main**: one `<section class="page" data-page="name">` per page: `folder` (the default), `settings` and `account`. Settings and Account start with a `<header class="page-header">` holding an `<h1>` and a one-line `<p>`; the folder page has breadcrumbs above its `<h1>` instead.
-- **Folder page**: breadcrumbs, the folder name as `<h1>` with New folder, Upload and a ⋮ menu (Rename folder, Delete folder; hidden on the root), the topic chips, then three cards: Models (hidden when there are none), Description and Files.
+- **Folder page**: breadcrumbs, the folder name as `<h1>` with New folder, Upload and a ⋮ menu (Rename folder, Delete folder; hidden on the root), the topics (the template's `.tag-row`), then three cards: Models (hidden when there are none), Description and Files.
 - **Account menu**: the `account_circle` button at the far right opens a dropdown with the signed-in user's name, **Account**, **Settings** and **Logout**. Add further items as `.dropdown-item` elements with `role="menuitem"`, keeping Logout last.
 - **Footer**: one centred, muted line in the form `PrintPad, Copyright© <year>, Jonny Bergdahl, GitHub`, where GitHub links to the repo. The year is filled in from the current date. Don't add navigation or other content.
 - Below 800px wide the menu becomes a drawer opened with the menu button that appears left of the app icon. Don't remove that button. Opening a folder closes the drawer.
@@ -108,6 +109,7 @@ Copy the markup on the Settings and Account pages:
 
 - **Text, URL, password, select, textarea**: `<label class="field"><span>Label</span><input …></label>`. Add `<small class="field-hint">…</small>` after the control for help text.
 - **Select**: wrap the `<select>` in `<span class="select">` to get the Material Symbols chevron.
+- **Tags**: the template's tags input, as in the folder's Topics field: a `<div class="field">` with a `<label for>`, then `<div class="tags" data-tags>` holding a `.tags-input` text field and a hidden input with the tags, comma separated. Set the tags by setting the hidden input's value and dispatching `change` on it; read them from its value. Show tags read-only with `<ul class="tag-row">` and `.tag` (the folder's topics in view mode are `.tag` buttons that toggle the topic filter).
 - **Checkbox**: `<label class="check"><input type="checkbox"><span>Label<small class="field-hint">…</small></span></label>`.
 - **Layout**: `.form-grid` puts fields in responsive columns, `.form-stack` stacks them. `.inline-form` (PrintPad) puts a field and its button on one line. Group related settings in cards with a `.card-header`.
 - **Actions**: a `.form-actions` row with at most one primary `.button`, `.button.secondary` for the rest, and a `.form-status` element with `role="status"` for messages like "Settings saved."
