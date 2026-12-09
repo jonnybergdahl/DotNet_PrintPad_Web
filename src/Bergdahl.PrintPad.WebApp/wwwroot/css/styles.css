@@ -391,7 +391,7 @@
     width: 28px;
 }
 
-/* ---------- Search results: folder path and snippet ---------- */
+/* ---------- Search results: folder path, matching files and snippet ---------- */
 
 .search-result small {
     overflow: hidden;

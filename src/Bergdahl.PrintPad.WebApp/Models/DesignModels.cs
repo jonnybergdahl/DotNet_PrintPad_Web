@@ -20,6 +20,7 @@ public record FileEntry(string Name, string Path, long Size, DateTime Modified);
 
 public record SubfolderEntry(string Name, string Path, IReadOnlyList<string> Topics, bool HasModels);
 
-public record SearchResult(string Name, string Path, IReadOnlyList<string> Topics, string? Snippet);
+/// <summary>A folder found by search or topic. <c>Files</c> holds the names of its files that matched the search.</summary>
+public record SearchResult(string Name, string Path, IReadOnlyList<string> Topics, string? Snippet, IReadOnlyList<string> Files);
 
 public record TopicCount(string Topic, int Count);

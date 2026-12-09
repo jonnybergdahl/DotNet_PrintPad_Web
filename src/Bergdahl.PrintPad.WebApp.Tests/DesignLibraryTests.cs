@@ -160,6 +160,31 @@ public class DesignLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Search_Finds_File_Names_After_Topics_And_Before_Descriptions()
+    {
+        _app.WriteFile("Box/description.meta", "hinge");
+        _app.WriteFile("Lid/Hinge pin.step", "x");
+        _app.WriteFile("Lid/Notes on hinge.pdf", "x");
+        _app.WriteFile("Lid/base.step", "x");
+        _app.WriteFile("Clip/description.md", "Uses a hinge.");
+        _app.WriteFile("Other/description.md", "hinge in the description, not the file name");
+        _app.WriteFile("Other/.hinge-hidden", "x");
+
+        var results = Library.Search("hinge");
+
+        Assert.Equal(["Box", "Lid", "Clip", "Other"], results.Select(r => r.Path));
+        Assert.Equal(["Hinge pin.step", "Notes on hinge.pdf"], results[1].Files);
+        Assert.Empty(results[0].Files);
+        Assert.Empty(results[3].Files);
+        // Words can match different places: the folder name and a file name
+        var combined = Library.Search("lid pin");
+        Assert.Equal(["Lid"], combined.Select(r => r.Path));
+        Assert.Equal(["Hinge pin.step"], combined[0].Files);
+        // description.md and description.meta are not searched as file names
+        Assert.DoesNotContain(Library.Search("meta"), r => r.Path == "Box");
+    }
+
+    [Fact]
     public void Folders_Can_Be_Created_Renamed_Moved_And_Deleted()
     {
         Assert.Equal("Parts", Library.CreateFolder("", "Parts"));

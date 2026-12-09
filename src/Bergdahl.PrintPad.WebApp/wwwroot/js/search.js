@@ -1,5 +1,5 @@
-// Search in the top bar, from the Bergdahl web app template, searching folder names, topics and descriptions
-// on the server.
+// Search in the top bar, from the Bergdahl web app template, searching folder names, topics, file names and
+// descriptions on the server. A result shows the files whose names matched.
 //
 // Results show as you type (from 2 characters). Keys: Ctrl/⌘ K or "/" focuses the field, arrow keys move
 // through results, Enter opens the selected one, Escape closes.
@@ -80,9 +80,11 @@
             li.id = `search-result-${i}`;
             li.setAttribute('role', 'option');
             const where = [item.path || '/', ...(item.topics || [])].join(' · ');
+            const files = Array.isArray(item.files) ? item.files.filter(f => typeof f === 'string') : [];
             const snippet = (item.snippet || '').toString();
             li.innerHTML = '<span class="icon">folder</span><span>' +
                 `<span>${escapeHtml(item.name)}</span><small>${escapeHtml(where)}</small>` +
+                (files.length ? `<small class="search-files">${escapeHtml(files.join(', '))}</small>` : '') +
                 (snippet ? `<small class="search-snippet">${escapeHtml(snippet)}</small>` : '') +
                 '</span>';
             li.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the field

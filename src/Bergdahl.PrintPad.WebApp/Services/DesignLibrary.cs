@@ -546,8 +546,9 @@ public class DesignLibrary
     // ---------------------------------------------------------------------
 
     /// <summary>
-    /// Folders whose name, topics or description contain all the words in the query (case-insensitive).
-    /// Name matches come first, then topic matches, then description matches.
+    /// Folders whose name, topics, file names or description contain all the words in the query (case-insensitive).
+    /// Name matches come first, then topic matches, then file name matches, then description matches.
+    /// A result lists the files whose names matched.
     /// </summary>
     public IReadOnlyList<SearchResult> Search(string? query, int max = 50)
     {
@@ -568,16 +569,31 @@ public class DesignLibrary
                 try { description = File.ReadAllText(descriptionFile); }
                 catch (IOException) { /* skip unreadable descriptions */ }
             }
+            List<string> fileNames;
+            try
+            {
+                fileNames = VisibleFiles(dir).Select(f => f.Name).Where(n => !IsDescriptionFile(n)).ToList();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                fileNames = [];
+            }
 
             var rank = 0;
             string? snippet = null;
+            var matchedFiles = new List<string>();
             foreach (var term in terms)
             {
                 if (Contains(name, term)) rank = Math.Max(rank, 0);
                 else if (topics.Any(t => Contains(t, term))) rank = Math.Max(rank, 1);
-                else if (description != null && Contains(description, term))
+                else if (fileNames.Any(f => Contains(f, term)))
                 {
                     rank = Math.Max(rank, 2);
+                    matchedFiles.AddRange(fileNames.Where(f => Contains(f, term) && !matchedFiles.Contains(f)));
+                }
+                else if (description != null && Contains(description, term))
+                {
+                    rank = Math.Max(rank, 3);
                     snippet ??= Snippet(description, term);
                 }
                 else
@@ -587,7 +603,8 @@ public class DesignLibrary
                 }
             }
             if (rank < 0) continue;
-            hits.Add((rank, new SearchResult(name, rel, topics, snippet)));
+            matchedFiles.Sort(NameComparer);
+            hits.Add((rank, new SearchResult(name, rel, topics, snippet, matchedFiles)));
         }
 
         return hits
@@ -610,7 +627,7 @@ public class DesignLibrary
             var folderTopics = ReadTopics(dir.FullName);
             if (!wanted.All(folderTopics.Contains)) continue;
             var rel = ToRelativePath(dir.FullName);
-            result.Add(new SearchResult(rel.Length == 0 ? RootName : dir.Name, rel, folderTopics, null));
+            result.Add(new SearchResult(rel.Length == 0 ? RootName : dir.Name, rel, folderTopics, null, []));
             if (result.Count >= max) break;
         }
         return result;

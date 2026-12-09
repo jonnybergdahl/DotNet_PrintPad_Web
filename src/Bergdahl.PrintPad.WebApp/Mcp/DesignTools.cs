@@ -56,7 +56,7 @@ public class DesignTools
     }
 
     [McpServerTool(Name = "search_designs", Title = "Search designs", ReadOnly = true, OpenWorld = false)]
-    [Description("Finds folders whose name, topics or description contain all the words in the query. Name matches come first.")]
+    [Description("Finds folders whose name, topics, file names or description contain all the words in the query. Name matches come first. Each result lists the files whose names matched.")]
     public static IReadOnlyList<SearchResult> SearchDesigns(
         DesignLibrary library,
         [Description("Words to search for.")] string query,

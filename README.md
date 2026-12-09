@@ -17,7 +17,7 @@ A web app for keeping track of 3D designs. PrintPad shows a folder tree of your 
 
 ## What you can do with PrintPad
 
-- Browse your design folders in a tree, or jump to one with the search field
+- Browse your design folders in a tree, or jump to one with the search field, which looks in folder names, topics, file names and descriptions
 - See STEP models and SolidCraft designs in an interactive 3D view, and download them as STL or 3MF
 - Write each folder's documentation in Markdown, with a live preview
 - Tag folders with topics, and filter the tree by topic

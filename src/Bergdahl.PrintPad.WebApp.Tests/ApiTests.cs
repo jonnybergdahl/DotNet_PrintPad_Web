@@ -368,4 +368,14 @@ public class ApiTests : IDisposable
         var results = await client.GetFromJsonAsync<JsonElement>("/api/search?query=snap");
         Assert.Equal("Case", results[0].GetProperty("path").GetString());
     }
+
+    [Fact]
+    public async Task Search_Finds_File_Names()
+    {
+        _app.WriteFile("Case/lid-v2.step", "x");
+        var client = await _app.CreateSignedInClientAsync();
+        var results = await client.GetFromJsonAsync<JsonElement>("/api/search?query=lid-v2");
+        Assert.Equal("Case", results[0].GetProperty("path").GetString());
+        Assert.Equal("lid-v2.step", results[0].GetProperty("files")[0].GetString());
+    }
 }
