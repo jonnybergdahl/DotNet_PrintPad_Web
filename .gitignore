@@ -61,6 +61,7 @@ printpad.auth.json
 Keys/
 ModelCache/
 publish/
+publish-linux/
 
 # IDEs and OS
 .idea/

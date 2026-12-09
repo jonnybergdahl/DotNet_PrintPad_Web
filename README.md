@@ -121,11 +121,85 @@ The API key only grants access to `/mcp`, not to the rest of the app. Only a has
 
 ## Hosting
 
-- Publish for Windows (IIS) with `./publish-windows.sh`, which writes the site to the `publish` folder, or with `dotnet publish src/Bergdahl.PrintPad.WebApp -c Release -o publish`. `printpad.json`, `printpad.auth.json` and a local `Designs` folder are not included, so deploying a new version keeps the server's settings, account and designs.
+- A published build doesn't include `printpad.json`, `printpad.auth.json` or a local `Designs` folder, so deploying a new version keeps the server's settings, account and designs.
 - PrintPad writes `printpad.json` (settings), `printpad.auth.json` (account), a `Keys` folder (the keys that protect sign-in cookies, so you stay signed in across restarts) and a `ModelCache` folder (designs converted for the 3D view and for STL and 3MF downloads) in its folder, so it needs write access there, and to the root folder.
-- To show SolidCraft designs in 3D and offer STL and 3MF downloads, install SolidCraft on the server. IIS reads the PATH when it starts, so after adding `solidcraft-cli` to the system PATH, restart IIS (`iisreset`) or set the tool's full path in **Settings**. The app pool's account must be allowed to run it.
 - Use HTTPS if PrintPad is reachable from other machines, so passwords and cookies are not sent in clear text.
-- Behind IIS, raise `maxAllowedContentLength` in `web.config` if you upload files larger than 30 MB; PrintPad itself has no upload limit.
+
+### Windows (IIS)
+
+- Publish with `./publish-windows.sh`, which writes the site to the `publish` folder, or with `dotnet publish src/Bergdahl.PrintPad.WebApp -c Release -o publish`, and copy it to the IIS site's folder. The server needs the [ASP.NET Core 10 Hosting Bundle](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+- To show SolidCraft designs in 3D and offer STL and 3MF downloads, install SolidCraft on the server. IIS reads the PATH when it starts, so after adding `solidcraft-cli` to the system PATH, restart IIS (`iisreset`) or set the tool's full path in **Settings**. The app pool's account must be allowed to run it.
+- Raise `maxAllowedContentLength` in `web.config` if you upload files larger than 30 MB; PrintPad itself has no upload limit.
+
+### Linux
+
+PrintPad runs as a service under systemd, optionally behind a reverse proxy such as nginx for HTTPS.
+
+1. Install the ASP.NET Core 10 runtime on the server, for example on Ubuntu:
+
+   ```bash
+   sudo apt install aspnetcore-runtime-10.0
+   ```
+
+   For other distributions, see [Install .NET on Linux](https://learn.microsoft.com/dotnet/core/install/linux).
+
+2. Publish PrintPad on a machine with the .NET 10 SDK. Use `linux-arm64` instead of `linux-x64` for a Raspberry Pi or another ARM server:
+
+   ```bash
+   dotnet publish src/Bergdahl.PrintPad.WebApp -c Release -r linux-x64 --self-contained false -o publish-linux
+   ```
+
+3. Copy the `publish-linux` folder to the server as `/opt/printpad`, and give it a user of its own that can write there:
+
+   ```bash
+   sudo useradd --system --home-dir /opt/printpad --shell /usr/sbin/nologin printpad
+   ```
+
+   ```bash
+   sudo chown -R printpad:printpad /opt/printpad
+   ```
+
+   The `printpad` user also needs write access to your designs folder.
+
+4. Create `/etc/systemd/system/printpad.service`. PrintPad keeps its files in its working directory, so `WorkingDirectory` must be the PrintPad folder:
+
+   ```ini
+   [Unit]
+   Description=PrintPad
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=printpad
+   WorkingDirectory=/opt/printpad
+   ExecStart=/usr/bin/dotnet /opt/printpad/Bergdahl.PrintPad.WebApp.dll
+   Environment=ASPNETCORE_URLS=http://0.0.0.0:5000
+   Environment=DOTNET_NOLOGO=1
+   Restart=always
+   RestartSec=10
+   KillSignal=SIGINT
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   Use `http://127.0.0.1:5000` instead when a reverse proxy on the same machine is the only way in. If `dotnet` is somewhere else (`which dotnet`), change `ExecStart` to match.
+
+5. Start it, and have it start at boot:
+
+   ```bash
+   sudo systemctl enable --now printpad
+   ```
+
+   Open `http://<your-server>:5000` and create your account. `journalctl -u printpad -f` shows its log, and the `Logs` folder in `/opt/printpad` holds the log files.
+
+6. Open **Settings** and set the root folder to your designs, as an absolute path, for example `/srv/designs` or a mounted NAS share such as `/mnt/designs`.
+
+Notes:
+
+- To update, stop the service (`sudo systemctl stop printpad`), copy the new build over `/opt/printpad`, fix the owner as in step 3, and start it again.
+- For SolidCraft designs in 3D and STL and 3MF downloads, set the full path to `solidcraft-cli` in **Settings**, or put it in `/usr/local/bin` or `/usr/bin`: a systemd service doesn't get your shell's PATH. The `printpad` user must be allowed to run it.
+- Behind nginx, add `client_max_body_size 0;` to the site so large uploads aren't cut off at nginx's default 1 MB. PrintPad doesn't read `X-Forwarded-For`, so behind a proxy all sign-ins seem to come from the proxy, and too many failed attempts block everyone for a minute.
 
 ## Development
 
