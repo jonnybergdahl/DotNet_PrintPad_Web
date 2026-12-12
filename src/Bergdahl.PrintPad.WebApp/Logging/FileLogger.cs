@@ -66,12 +66,16 @@ internal sealed class FileLogger : ILogger
     }
 }
 
-internal sealed class FileWriter
+internal sealed class FileWriter : IDisposable
 {
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);
+
     private readonly Func<FileLoggerOptions> _getCurrentConfig;
     private readonly object _sync = new();
     private string _currentPath = string.Empty;
     private StreamWriter? _stream;
+    private DateTime _nextOpenAttemptUtc = DateTime.MinValue;
+    private bool _disposed;
 
     public FileWriter(Func<FileLoggerOptions> getCurrentConfig)
     {
@@ -95,20 +99,57 @@ internal sealed class FileWriter
         return Path.Combine(baseDir, fileName);
     }
 
+    // Logging must never take the app down. A write that fails (the file is locked, the disk is
+    // full, the folder can't be created) is dropped, and the file is opened again on a later write.
     public void WriteLine(string message)
     {
         lock (_sync)
         {
-            var path = GetLogFilePath();
-            if (!string.Equals(path, _currentPath, StringComparison.Ordinal))
+            if (_disposed) return;
+            try
             {
-                // rotate
-                _stream?.Dispose();
-                _stream = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read), Encoding.UTF8) { AutoFlush = true };
-                _currentPath = path;
+                var path = GetLogFilePath();
+                if (_stream == null || !string.Equals(path, _currentPath, StringComparison.Ordinal))
+                {
+                    CloseStream();
+                    if (DateTime.UtcNow < _nextOpenAttemptUtc) return;
+                    _stream = Open(path);
+                    _currentPath = path;
+                }
+                // Another process may have appended since the last write: write after its lines
+                // instead of over them.
+                _stream.BaseStream.Seek(0, SeekOrigin.End);
+                _stream.WriteLine(message);
             }
-            _stream ??= new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read), Encoding.UTF8) { AutoFlush = true };
-            _stream.WriteLine(message);
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                CloseStream();
+                _nextOpenAttemptUtc = DateTime.UtcNow + RetryDelay;
+            }
+        }
+    }
+
+    // FileShare.ReadWrite | Delete: during an IIS recycle the old and the new worker process both
+    // run for a while, and both must be able to append to the same file.
+    private static StreamWriter Open(string path) =>
+        new(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), Encoding.UTF8)
+        {
+            AutoFlush = true
+        };
+
+    private void CloseStream()
+    {
+        try { _stream?.Dispose(); } catch { /* ignore */ }
+        _stream = null;
+        _currentPath = string.Empty;
+    }
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            _disposed = true;
+            CloseStream();
         }
     }
 }
@@ -134,5 +175,6 @@ public sealed class FileLoggerProvider : ILoggerProvider
     {
         _loggers.Clear();
         _onChangeToken?.Dispose();
+        _writer.Dispose();
     }
 }
